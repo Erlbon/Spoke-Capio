@@ -8,6 +8,7 @@ using Capio.Engine.Managers;
 using Capio.Engine.Managers.Pinget;
 using Capio.Engine.Operations;
 using Capio.Engine.Packages;
+using Capio.Engine.Stick;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -41,6 +42,13 @@ PingetManagerOptions pinget = new()
 string command = CommandLine.Name(line.Command);
 try
 {
+    // download works on a W11PPI Deploy folder, not on this PC's programs: no engine, no state.
+    if (line.Command == CapioCommand.Download)
+    {
+        using PingetInstallerSource source = new(pinget);
+        return Download.Run(line, source, cancel.Token);
+    }
+
     using ProgramsEngine engine = new(pinget, new StateStore(Environment.GetEnvironmentVariable("CAPIO_STATE_DIR")));
     return line.Command switch
     {

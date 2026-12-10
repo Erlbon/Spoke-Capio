@@ -10,7 +10,7 @@ The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## State (10 Dec 2026)
 
-Slices 1 to 4 are done in Capio. Through Pinget.Core, capio lists programs with updates and installed programs, and searches the catalogues. It checks that each installed program really is its package: winget's index first, then the manifests; an identity shared by several packages does not count. Programs can be held back, and name-only matches can be confirmed. It installs, updates and uninstalls through Pinget, with the system's winget as backup, and lists the programs again afterwards to check the result. Chocolatey is the third manager: programs it installed are listed and updated under `--source chocolatey` only, and a program list (`install --list programs.tsv`) can name a Chocolatey package as the last route. W11PPI's switch to capio.exe and Roda's screens come next (DESIGN.md, section 11).
+Slices 1 to 4 are done in Capio. Through Pinget.Core, capio lists programs with updates and installed programs, and searches the catalogues. It checks that each installed program really is its package: winget's index first, then the manifests; an identity shared by several packages does not count. Programs can be held back, and name-only matches can be confirmed. It installs, updates and uninstalls through Pinget, with the system's winget as backup, and lists the programs again afterwards to check the result. Chocolatey is the third manager: programs it installed are listed and updated under `--source chocolatey` only, and a program list (`install --list programs.tsv`) can name a Chocolatey package as the last route. `capio download --w11ppi <Deploy folder>` fills a W11PPI stick: it saves the installers of W11PPI's programs and writes the same `Installers\manifest.json` as W11PPI's `Tools\Save-Installers.ps1`, through Pinget, so the PC that builds the stick needs no winget. Roda's screens come next (DESIGN.md, section 11).
 
 ```
 capio updates [--include-held]      capio hold    <id> [--skip <version> | --until <yyyy-mm-dd>]
@@ -20,6 +20,7 @@ capio confirm <id>                  capio install   <id> [--version <v>] [--acce
                                     capio install   --list <programs.tsv> | --choco <id>
                                     capio update    <id> | --all
                                     capio uninstall <id>
+capio download --w11ppi <Deploy folder> [--chosen <config.chosen.json> | --id <a,b> | --all] [--plan] [--no-update] [--force]
 (every command: --json, --verbose; --source is winget unless given)
 ```
 

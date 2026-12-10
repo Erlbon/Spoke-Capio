@@ -44,7 +44,7 @@ public interface IProgramsEngine
 
 One class per manager behind an `IPackageManager` interface, modelled on UniGetUI's `IPackageManager` with one project per manager. In Capio they are folders, not projects:
 
-1. **Pinget** through `Devolutions.Pinget.Core` 0.15.0, in the same process (no exe). It uses the winget community source and winget's ids. Tested on 10 Dec 2026: `Repository.List(new ListQuery { UpgradeOnly = true })` found 29 updates on this PC in 14.5 s. Pinget keeps its state and caches in `%LOCALAPPDATA%\Devolutions\Pinget`, shared with the pinget exe.
+1. **Pinget** through `Devolutions.Pinget.Core` 0.16.0 (moved from 0.15.0 on 10 Dec 2026), in the same process (no exe). It uses the winget community source and winget's ids. Tested on 10 Dec 2026: `Repository.List(new ListQuery { UpgradeOnly = true })` found 29 updates on this PC in 14.5 s. Pinget keeps its state and caches in `%LOCALAPPDATA%\Devolutions\Pinget`, shared with the pinget exe.
 2. **winget**, the system's `winget.exe`, as the backup when Pinget fails. Always called with `--id <id> --exact --source <source>`, never by name (as UniGetUI's `WinGetPkgOperationHelper` does).
 3. **Chocolatey** (`choco.exe`), where W11PPI uses it today: a program list entry may name a Chocolatey id that is used when both winget routes fail.
 
@@ -95,8 +95,8 @@ Capio keeps holds itself instead of using Pinget's pins, so holds work the same 
 One list of recommended programs, used by Roda's "Add recommended programs" and by W11PPI's install step. It is TSV, like Roda's own tables (`programs.tsv`, `categories.tsv`), because it is easy to read, edit by hand and compare in git:
 
 ```
-# id	source	choco	categories	name	note
-Mozilla.Firefox	winget	firefox	Network;WebBrowser	Firefox
+# id	source	choco	categories	name	note	stamps
+Mozilla.Firefox	winget	firefox	Network;WebBrowser	Firefox		choice;classic
 7zip.7zip	winget	7zip	Utility;Archiving	7-Zip
 ```
 
@@ -105,6 +105,7 @@ Mozilla.Firefox	winget	firefox	Network;WebBrowser	Firefox
 - `categories`: freedesktop categories as in Roda's `categories.tsv`, main category first. winget and Chocolatey have no category field, only free tags, so the list carries its own.
 - `name`: shown to the user only.
 - `note`: free text, not used by Capio.
+- `stamps`: any of `classic` (what most people use), `choice` (the list maker's pick) and `new` (an early version, not yet widely used: possibly untested), `paid` (needs a licence or subscription) and `shareware` (free to try, then asks to be paid for), separated by `;`, or empty. Capio reads them (`ProgramEntry.Stamps`, lowercase; any other word is an error naming the line) and does nothing else with them: `install --list` installs every line. How they are shown, sorted and used for "tick a whole bundle" is up to Roda and W11PPI. Added 10 Dec 2026, last, so older lists stay valid.
 
 How Capio reads it (built in slice 4, `ProgramList`): lines starting with `#` and blank lines are skipped, and so is a first line whose first column is `id`. Missing columns at the end are empty; an empty `source` is `winget`. A line with neither `id` nor `choco` is an error naming the line, and nothing is installed. A line with only `choco` installs through Chocolatey. Each line is installed in order: nothing is done when the program is installed already by either route (including a winget id whose program Chocolatey installed); else the winget route (Pinget, then system winget); Chocolatey only when neither could start the installer, never after an installer ran.
 
@@ -125,7 +126,35 @@ capio hold      <id> [--source winget] [--skip <version> | --until <date>]
 capio unhold    <id> [--source winget]
 capio holds     [--json]
 capio confirm   <id> [--source winget] [--json]  a name-only match is right
+capio download  --w11ppi <Deploy folder> [--chosen <config.chosen.json> | --id <a,b> | --all] [--plan] [--no-update] [--force] [--json]
 ```
+
+`download` fills a W11PPI stick on the PC that builds it (w11ppi-v1-review.md, section 3a). It does what W11PPI's
+`Tools\Save-Installers.ps1` does, rule for rule, so W11PPI's engine reads the result unchanged, but through Pinget.Core's
+download instead of `winget download`:
+- It reads W11PPI's catalogue from the Deploy folder as W11PPI's `Import-Catalog` does (the config's `software`, then
+  `Packs\*.json` in name order, `_` files left out) and only reads it. The default is every open-source program (an SPDX licence
+  or `public-domain`); `--chosen` takes the programs a wizard-made config ticked, `--id` the keys given, `--all` every one. A
+  program's `depends_on` come along. The winget id is the pack's `sources.winget`, else `sources.pinget`, else its own id.
+- For each program it asks Pinget what the newest version and its installer are, then decides as `Get-InstallerAction` does:
+  `download`, `update` (newer version, or `--force`), `repair` (saved file missing or changed), `current`, `kept`
+  (`--no-update`), `unsupported` (zip, portable, pwa, msstore), `notfound`. Two more: `no winget id`, and `prohibited` (the
+  package's manifest forbids downloading).
+- A download goes into `Installers\<key>.new\`. The installer is renamed after its manifest, as winget names it
+  (`WinSCP_6.7.2_User_X86_inno.exe`), and checked: it must run silently (`Get-InstallerSupport`'s rules), and its SHA-256 must
+  match the manifest's. A manifest with no SHA-256 is refused (W11PPI accepts it). Only then does the folder replace
+  `Installers\<key>\`, and the entry in `manifest.json` (key, winget, version, file, sha256, size, license, winget_license,
+  installer_type, args, saved) is replaced. Entries Capio did not write are kept as they are. The manifest is written after
+  every program, UTF-8 without BOM.
+- When the package gives no silent switch for an Inno installer, Capio uses the one `winget download` writes into the manifest
+  (`/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`); Pinget keeps the manifest as published.
+- `--plan` downloads and changes nothing. Exit code 1 when a download or its check failed; programs left on their online
+  method are listed, as Save-Installers does.
+
+Compared with Save-Installers on 10 Dec 2026 (W11PPI's catalogue, copies of its Deploy folder): the plans for all 48 open-source
+programs gave the same action and version for each; five downloads (putty, winscp, sumatrapdf, nanazip, git) gave the same
+SHA-256, size, version, licence, installer type and switches. The file names differ only in winget's locale suffix (`_en-US`)
+and in NanaZip keeping its real ending, `.msixbundle` (W11PPI's engine takes both).
 
 Built: every command above. Chocolatey's packages use `--source chocolatey`; `search` without `--source` looks in both catalogues (Chocolatey's most popular first). Installers run silently unless `--interactive` is given. The JSON of `install`, `update` and `uninstall` has an `operations` list: kind, source, id, name, outcome (`done`, `nothingToDo`, `refused`, `failed`), ok, doneBy (`pinget` or `winget`), fromVersion, toVersion, exitCode, rebootRequired, message, log. For `update --all` the exit code is 1 only when an update failed.
 
@@ -156,14 +185,14 @@ UniGetUI (`github.com/Devolutions/UniGetUI`, MIT, © 2025 Martí Climent) is the
 | holds | `PackageManagerClasses/Packages/Classes/IgnoredUpdatesDatabase.cs` |
 | bundle import/export (later) | `Serializable/SerializableBundle.cs`, `SerializablePackage.cs` |
 
-Left out: telemetry (`UniGetUI.Interface.Telemetry`, nothing of it at all), the Avalonia UI, the `UniGetUI.Core.*` projects (settings, logging, translations), icons (PhotoSauce.MagicScaler), and the managers Capio does not need (Scoop, npm, pip and the rest).
+Left out: telemetry (`UniGetUI.Interface.Telemetry`, nothing of it at all), the Avalonia UI, the `UniGetUI.Core.*` projects (settings, logging, translations), icons (PhotoSauce.MagicScaler), and the managers for other systems (Linux and macOS). Scoop is planned, and npm, pip and the other developer managers may come as read-only lists (section 11).
 
 ## 10. Libraries and their licences (checked 10 Dec 2026)
 
 | Package | Version | Licence |
 |---|---|---|
-| Devolutions.Pinget.Core | 0.15.0 | MIT |
-| Devolutions.Psign.Core | 0.10.0 | MIT (managed only, no further dependencies) |
+| Devolutions.Pinget.Core | 0.16.0 | MIT |
+| Devolutions.Psign.Core | 0.11.0 | MIT (managed only, no further dependencies) |
 | Microsoft.Data.Sqlite, .Core | 10.0.15 | MIT |
 | SQLitePCLRaw.* | 2.1.13 | Apache-2.0; bundles SQLite (public domain). 2.1.13 is already patched for CVE-2025-6965 |
 | YamlDotNet | 17.0.1 | MIT |
@@ -175,8 +204,63 @@ Nothing is outside MIT, Apache-2.0 or public domain.
 1. **Done 10 Dec 2026**: engine + `capio updates` and `capio list` through Pinget.Core, with tests; THIRD-PARTY-NOTICES.md. Games installed by Steam, Ubisoft Connect or GOG are left out of updates, because their launchers update them (as UniGetUI does).
 2. **Done 10 Dec 2026**: the match check (index, then manifests; shared identities do not count), holds, `capio confirm`, `capio search`.
 3. **Done 10 Dec 2026**, tried live on the test PC with jq (`jqlang.jq`): install through Pinget in 2.8 s, install again and update reported nothing to do, uninstall removed it and the check afterwards found it gone. Pinget could not create jq's command link in `%LOCALAPPDATA%\Microsoft\WinGet\Links` without Developer Mode or administrator rights (a warning, shown with `--verbose`). The test also showed that a portable package's own uninstall key, `<id>_<source identifier>`, has to count as a firm link (now the first step of the match check, section 4). Install, update and uninstall through Pinget, with the after-check; system winget as backup (section 3).
-4. **Done in Capio 10 Dec 2026**: Chocolatey (list, updates, search, install, update, uninstall; its programs leave Pinget's list), `install --choco`, `install --list`. Tried read-only on the test PC (list, updates, search); no Chocolatey install was run, because it needs an elevated prompt. Still to do: W11PPI switches `Deploy\Engine\Software.ps1` to `capio.exe`. That change is made in W11PPI's repository, which was not on the test PC.
+4. **Done in Capio 10 Dec 2026**: Chocolatey (list, updates, search, install, update, uninstall; its programs leave Pinget's list), `install --choco`, `install --list`. Tried read-only on the test PC (list, updates, search); no Chocolatey install was run, because it needs an elevated prompt. W11PPI switching its engine to `capio.exe` was dropped on 10 Dec 2026: W11PPI does not carry Capio (w11ppi-v1-review.md, section 3).
 5. Roda: the action-centre entry and "Add recommended programs". That change is made in Roda's repository.
+6. **Done 10 Dec 2026**: `capio download --w11ppi`, Capio fills a W11PPI stick (section 7). Next for W11PPI: Capio's own
+   installer on the stick, importing the stick's manifest and an App Transfer hand-off, and installs that wait for the network
+   (w11ppi-v1-review.md, sections 3a to 3c).
+
+Planned, not scheduled:
+
+- **Scoop** as a fourth manager (Erlend, 10 Dec 2026: "Add scoop to the road map for capio"), modelled on UniGetUI's Scoop
+  manager (MIT). To work out: Scoop's programs mostly leave no uninstall key, so its list, updates and after-check come from
+  `scoop list` (as Chocolatey's come from its own records); Scoop installs for one user unless `--global`, which needs
+  administrator rights; where it goes in the fallback order; and the program list's column for a Scoop id. Until then a Scoop
+  program in an imported list is ignored and named in the result.
+- **Take out the system-winget backup** (Erlend, 10 Dec 2026: "Put it on the road map. Not now"). The rule is Pinget, then
+  Chocolatey ("we do not use winget as a rule. pinget"; W11PPI dropped winget on 6 Dec 2026). The backup has not been needed in
+  any test, uses the same catalogue and installers as Pinget, and is missing on LTSC. Before removing it: install one Store-only
+  program through Pinget (for example PaintFE, `9P51WXFXGD54`, source msstore), with Erlend's OK, to confirm Pinget covers the
+  Store. Then remove `WingetCli`, its tests and section 3's step 2.
+- **Maybe: developer and other special managers, read only** (Erlend, 10 Dec 2026: "We might need capio - code in regards to
+  npm and the other special cases", and "that is rather just collecting information on installed packs, not installing them
+  self"). They would list what is installed (npm and Bun globals, Pip and uv packages, Cargo, vcpkg, `dotnet tool`, PowerShell 5
+  and 7 modules), so a PC's inventory is complete, for example when reading an old PC. No install, update or uninstall through
+  them. UniGetUI's managers (MIT) are the templates for the listing. Each would have its own key (`npm/<registry>/<name>` and so
+  on). WinInstaller / Generic.InstallerFeeds (Windows programs from their makers' own feeds) are not read yet. Only when needed.
+- **A folder-of-installers manager** (Erlend, 10 Dec 2026: "Sure"), modelled on UniGetUI's "Installer packages" manager and
+  its installer feeds (MIT; discovery in `docs/uniget-installer-feeds.md`). A folder, a share or a web folder of vendors' `.exe`
+  and `.msi` files as a source, key `installer/<feed>/<id>`: identity, version and silent switches read from the file (MSI
+  tables; the PE version resource; Inno Setup, NSIS and WiX bundles recognised), a `.json` beside the file for the rest,
+  Authenticode checked before running, SHA-256 from the feed's index, receipts of the version an installer left. An `.exe`
+  matched only by its Apps and Features name counts as linked by name only (section 4) until `capio confirm`. Uses: programs
+  no catalogue carries (a share on the home NAS), W11PPI's stick folder, and reading App Transfer's picked installers.
+- **`capio.exe` without its own .NET runtime** (Erlend, 10 Dec 2026: "We are using net 10 on ianitor already. Seems silly to
+  bundle it everywhere"; "Road map. We need to scope it."). Today `capio.exe` is self-contained, one 78 MB file, nearly all of it
+  the .NET 10 runtime; built framework-dependent it would be a few MB (Capio, Pinget.Core, SQLite, YamlDotNet, Psign: about
+  4 MB of libraries). Inside Roda nothing changes: Roda's own runtime is used already. To scope:
+  - where `capio.exe` runs, and whether .NET 10 is already there: Ianitor (has it, how it carries it to be checked in Ianitor),
+    a PC W11PPI sets up (the .NET 10 runtime as a saved installer in the bundle, before Capio), any other PC;
+  - which runtime: the .NET Runtime is enough for the command line (no WPF);
+  - what happens without it: Windows' own "install .NET" message, or a small check that says so in Capio's words;
+  - whether a self-contained build is still offered beside it, for a PC with no .NET;
+  - trimming or Native AOT as other ways down in size (Pinget.Core, SQLite and JSON need checking for both);
+  - **Pinget without .NET 10** (checked 10 Dec 2026 on github.com/Devolutions/pinget, MIT, release 0.16.0): Pinget.Core (C#)
+    targets only net8.0 and net10.0, and porting it to .NET Framework would be no light surgery (about 800 KB of C#; Repository.cs
+    alone is 293 KB; SQLite, YamlDotNet and Psign under it). But Pinget also has a native Rust implementation: `pinget.exe`
+    (7.4 MB zipped for Windows x64, what W11PPI and Ianitor use) and a registration-free COM DLL with a .NET Framework 4.8 bridge
+    (`Devolutions.Pinget.ComInterop.Net48`: Search, Show, List, Install, Uninstall, Repair, DownloadInstaller, pins, sources,
+    JSON in and out), used by the `Devolutions.Pinget.Client` PowerShell module on Windows PowerShell 5.1. So a Capio built for
+    .NET Framework 4.8 could reach Pinget through that DLL, on any Windows 10 or 11 with no runtime to bring. To check: whether
+    the COM DLL's JSON carries what Capio's matching needs (local ids, product codes, the installed scope), the DLL's size, and
+    what else in Capio needs newer .NET;
+    Erlend, 10 Dec 2026: "For roda capio, net10 is probably better. For the stick, who know": Roda keeps Pinget.Core on .NET 10;
+    the Rust route (`pinget.exe` or its COM DLL) stays open for the stick and PCs without .NET 10;
+    and: "I would say we use the pinget already there. Just update it": where `pinget.exe` is already on the PC (W11PPI leaves
+    it in `C:\Program Files\pinget`, on every account's PATH; Ianitor carries it), Capio uses that one rather than bringing its
+    own, and keeps it up to date;
+ a framework-dependent `capio.exe` follows the installed runtime's security updates, a
+    self-contained one only when it is rebuilt.
 
 ## Open questions (to be settled later, not now)
 

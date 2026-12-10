@@ -375,6 +375,26 @@ public sealed class ChocolateyTests : IDisposable
     }
 
     [Fact]
+    public void Program_list_reads_stamps_in_any_case_once_each()
+    {
+        IReadOnlyList<ProgramEntry> list = ProgramList.Parse([
+            "Mozilla.Firefox	winget	firefox	Network;WebBrowser	Firefox		Choice; classic;choice;NEW;Paid",
+            "7zip.7zip	winget	7zip	Utility	7-Zip	note",
+        ]);
+
+        Assert.Equal(["choice", "classic", "new", "paid"], list[0].Stamps);
+        Assert.Empty(list[1].Stamps);
+    }
+
+    [Fact]
+    public void Program_list_unknown_stamp_is_an_error()
+    {
+        var ex = Assert.Throws<InvalidDataException>(() => ProgramList.Parse(["7zip.7zip	winget	7zip	Utility	7-Zip		clasic"]));
+        Assert.Contains("Line 1", ex.Message);
+        Assert.Contains("clasic", ex.Message);
+    }
+
+    [Fact]
     public void Program_list_line_without_any_id_is_an_error()
     {
         var ex = Assert.Throws<InvalidDataException>(() => ProgramList.Parse(["7zip.7zip", "\twinget\t\tUtility"]));

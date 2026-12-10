@@ -49,7 +49,7 @@ SOFTWARE.
 
 ## Libraries shipped in capio.exe
 
-### Devolutions.Pinget.Core 0.15.0 (MIT)
+### Devolutions.Pinget.Core 0.16.0 (MIT)
 
 Source: https://github.com/Devolutions/pinget. Used by `src/Capio.Engine/Managers/Pinget/PingetManager.cs`.
 
@@ -77,7 +77,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Devolutions.Psign.Core 0.10.0 (MIT)
+### Devolutions.Psign.Core 0.11.0 (MIT)
 
 Source: https://github.com/Devolutions/psign. Brought in by Pinget.Core (installer signature checks).
 
