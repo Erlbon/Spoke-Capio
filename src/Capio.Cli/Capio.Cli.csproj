@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>capio</AssemblyName>
+    <RootNamespace>Capio.Cli</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Self-contained on publish, so capio.exe runs on a fresh Windows 11 PC without a .NET install (W11PPI). -->
+    <SelfContained Condition="'$(_IsPublishing)' == 'true'">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Capio.Engine\Capio.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Capio.Tests" />
+  </ItemGroup>
+</Project>

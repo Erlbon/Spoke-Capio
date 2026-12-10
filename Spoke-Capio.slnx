@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Capio.Cli/Capio.Cli.csproj" />
+    <Project Path="src/Capio.Engine/Capio.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Capio.Tests/Capio.Tests.csproj" />
+  </Folder>
+</Solution>
