@@ -18,6 +18,7 @@ internal enum CapioCommand
     Install,
     Update,
     Uninstall,
+    Download,
 }
 
 /// <summary>capio.exe's command line, read by hand (no parser library: the exe stays small and plain).</summary>
@@ -44,6 +45,19 @@ internal sealed record CommandLine(CapioCommand Command)
     public bool AcceptAgreements { get; init; }
     public bool Interactive { get; init; }
 
+    /// <summary>download: W11PPI's Deploy folder.</summary>
+    public string? W11ppi { get; init; }
+
+    /// <summary>download: a wizard-made config.chosen.json whose ticked programs are saved.</summary>
+    public string? Chosen { get; init; }
+
+    /// <summary>download: just these catalogue keys.</summary>
+    public IReadOnlyList<string> Ids { get; init; } = [];
+
+    public bool Plan { get; init; }
+    public bool NoUpdate { get; init; }
+    public bool Force { get; init; }
+
     public const string Usage = """
         capio - Spoke-Capio: install programs and keep them up to date.
 
@@ -59,6 +73,8 @@ internal sealed record CommandLine(CapioCommand Command)
           capio install   --list <file.tsv> [--accept-agreements] [--interactive]
           capio update    <id> [--source <s>] | --all      [--accept-agreements] [--interactive]
           capio uninstall <id> [--source <s>] [--interactive]
+          capio download --w11ppi <Deploy folder> [--chosen <config.chosen.json> | --id <a,b> | --all]
+                         [--plan] [--no-update] [--force]
           capio --version | --help
 
         Every command takes --json (one JSON document on stdout, schema 1; messages go to stderr)
@@ -72,6 +88,12 @@ internal sealed record CommandLine(CapioCommand Command)
         installer, and for install Chocolatey's package (--choco, or the list's choco column) when neither can;
         programs Chocolatey installed are updated and uninstalled with --source chocolatey; afterwards Capio lists the programs again to check the result. Held programs and programs
         marked "check" are not updated. Installers run silently unless --interactive is given.
+
+        download saves the installers of W11PPI's programs into <Deploy folder>\Installers and keeps its
+        manifest.json, as W11PPI's Tools\Save-Installers.ps1 does, through Pinget (no winget needed). By default
+        the open-source programs of W11PPI's catalogue; --chosen, --id or --all choose others. Each installer is
+        checked against the SHA-256 in its package's manifest before it replaces anything. --plan only shows what
+        would happen; --no-update keeps saved programs as they are; --force downloads everything again.
 
         Exit codes: 0 done, 1 failed, 2 bad command line, 3 no package manager could run.
         For update --all: 1 only when an update failed; refused ones (held, "check") are listed.
@@ -92,6 +114,7 @@ internal sealed record CommandLine(CapioCommand Command)
         ["upgrade"] = CapioCommand.Update,
         ["uninstall"] = CapioCommand.Uninstall,
         ["remove"] = CapioCommand.Uninstall,
+        ["download"] = CapioCommand.Download,
     };
 
     /// <summary>Which options each command takes (besides --json and --verbose).</summary>
@@ -107,6 +130,7 @@ internal sealed record CommandLine(CapioCommand Command)
         [CapioCommand.Install] = ["--source", "--version", "--choco", "--list", "--accept-agreements", "--interactive"],
         [CapioCommand.Update] = ["--source", "--all", "--accept-agreements", "--interactive"],
         [CapioCommand.Uninstall] = ["--source", "--interactive"],
+        [CapioCommand.Download] = ["--w11ppi", "--chosen", "--id", "--all", "--plan", "--no-update", "--force"],
     };
 
     /// <summary>Reads the arguments, or returns an error message for exit code 2.</summary>
@@ -114,8 +138,9 @@ internal sealed record CommandLine(CapioCommand Command)
     {
         CapioCommand? command = null;
         bool json = false, verbose = false, includeHeld = false, sourceGiven = false;
-        bool all = false, acceptAgreements = false, interactive = false;
-        string? version = null, choco = null, listFile = null;
+        bool all = false, acceptAgreements = false, interactive = false, plan = false, noUpdate = false, force = false;
+        string? version = null, choco = null, listFile = null, w11ppi = null, chosen = null;
+        List<string> ids = [];
         string source = DefaultSource;
         string? skip = null;
         DateOnly? until = null;
@@ -171,7 +196,17 @@ internal sealed record CommandLine(CapioCommand Command)
                 case "--interactive":
                     interactive = true;
                     break;
-                case "--source" or "--skip" or "--until" or "--count" or "--version" or "--choco" or "--list":
+                case "--plan":
+                    plan = true;
+                    break;
+                case "--no-update":
+                    noUpdate = true;
+                    break;
+                case "--force":
+                    force = true;
+                    break;
+                case "--source" or "--skip" or "--until" or "--count" or "--version" or "--choco" or "--list"
+                    or "--w11ppi" or "--chosen" or "--id":
                     if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                         return (null, $"{arg} needs a value.");
                     string value = args[++i].Trim();
@@ -192,6 +227,15 @@ internal sealed record CommandLine(CapioCommand Command)
                             break;
                         case "--list":
                             listFile = value;
+                            break;
+                        case "--w11ppi":
+                            w11ppi = value;
+                            break;
+                        case "--chosen":
+                            chosen = value;
+                            break;
+                        case "--id":
+                            ids.AddRange(value.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                             break;
                         case "--until":
                             if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
@@ -237,6 +281,16 @@ internal sealed record CommandLine(CapioCommand Command)
                 if (words.Count > 0 || sourceGiven || version is not null || choco is not null)
                     return (null, "install --list takes the programs from the file: no id, --source, --version or --choco.");
                 break;
+            case CapioCommand.Download:
+                if (words.Count > 0)
+                    return (null, $"Unexpected argument: {words[0]} (download takes --w11ppi <Deploy folder>).");
+                if (w11ppi is null)
+                    return (null, "download needs --w11ppi <Deploy folder>: the W11PPI Deploy folder to save the installers in.");
+                if ((chosen is not null ? 1 : 0) + (ids.Count > 0 ? 1 : 0) + (all ? 1 : 0) > 1)
+                    return (null, "Give one of --chosen, --id or --all.");
+                if (noUpdate && force)
+                    return (null, "Give --no-update or --force, not both.");
+                break;
             case CapioCommand.Install when choco is not null && words.Count == 0 && !sourceGiven && version is null:
                 // Chocolatey-only: capio install --choco firefox
                 break;
@@ -268,6 +322,12 @@ internal sealed record CommandLine(CapioCommand Command)
             All = all,
             AcceptAgreements = acceptAgreements,
             Interactive = interactive,
+            W11ppi = w11ppi,
+            Chosen = chosen,
+            Ids = ids,
+            Plan = plan,
+            NoUpdate = noUpdate,
+            Force = force,
         }, null);
     }
 

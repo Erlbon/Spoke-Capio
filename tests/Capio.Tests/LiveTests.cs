@@ -27,7 +27,7 @@ public class LiveTests
         Assert.Empty(result.FailedManagers);
         Assert.All(result.Items, u =>
         {
-            Assert.Equal("pinget", u.Key.Manager);
+            Assert.Contains(u.Key.Manager, new[] { "pinget", "chocolatey" });   // Chocolatey's own packages since slice 4
             Assert.False(string.IsNullOrWhiteSpace(u.AvailableVersion));
             Assert.False(string.IsNullOrWhiteSpace(u.Installed.LocalId));
             Assert.NotEqual(MatchConfidence.Unchecked, u.Installed.Match);

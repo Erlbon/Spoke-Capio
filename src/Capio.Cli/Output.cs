@@ -25,9 +25,34 @@ internal sealed record JsonDocumentOut
     public IReadOnlyList<JsonCatalogOut>? Results { get; init; }
     public IReadOnlyList<JsonHoldOut>? Holds { get; init; }
     public IReadOnlyList<JsonOperationOut>? Operations { get; init; }
+
+    /// <summary>download: one entry per program, in catalogue order.</summary>
+    public IReadOnlyList<JsonDownloadOut>? Downloads { get; init; }
     public string? Message { get; init; }
     public IReadOnlyList<string> Warnings { get; init; } = [];
     public string? Error { get; init; }
+}
+
+/// <summary>download: what happened to one program. "action" is W11PPI's word (download, update, repair, current, kept,
+/// unsupported, notfound) or "no winget id" / "prohibited"; "saved" is the manifest entry when the installer was saved.</summary>
+internal sealed record JsonDownloadOut
+{
+    public required string Key { get; init; }
+    public string? Winget { get; init; }
+    public required string Action { get; init; }
+    public required string Detail { get; init; }
+    public Capio.Engine.Stick.SavedInstaller? Saved { get; init; }
+    public string? Error { get; init; }
+
+    public static JsonDownloadOut From(Capio.Engine.Stick.StickItem i) => new()
+    {
+        Key = i.Key,
+        Winget = i.WingetId,
+        Action = i.Action,
+        Detail = i.Detail,
+        Saved = i.Saved,
+        Error = i.Error,
+    };
 }
 
 internal sealed record JsonPackageOut

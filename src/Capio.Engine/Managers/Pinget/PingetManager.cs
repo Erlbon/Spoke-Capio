@@ -166,7 +166,7 @@ public sealed class PingetManager : IPackageManager, IPackageInstaller, IDisposa
 
     public void Dispose() => _catalog.Dispose();
 
-    private static RepositoryOptions ToRepositoryOptions(PingetManagerOptions options) => new()
+    internal static RepositoryOptions ToRepositoryOptions(PingetManagerOptions options) => new()
     {
         AppRoot = options.AppRoot,
         UserAgent = options.UserAgent,
