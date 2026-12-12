@@ -18,8 +18,56 @@ public interface IProcessRunner
     Task<(int ExitCode, string Output)> RunAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
 }
 
-internal sealed class ProcessRunner : IProcessRunner
+/// <summary>
+/// How long a package manager's program may run before it is stopped, so a hung choco or winget can never hold the one
+/// lock for program work for ever (Roda's shell robustness design, finding E6). An installer is given a long time: one
+/// stopped half-way can leave a program half installed, which is worse than waiting; a list or search a short one.
+/// </summary>
+public static class ProcessLimits
 {
+    /// <summary>A list, search or check.</summary>
+    public static readonly TimeSpan Query = TimeSpan.FromMinutes(10);
+
+    /// <summary>A silent install, update or uninstall.</summary>
+    public static readonly TimeSpan SilentAction = TimeSpan.FromMinutes(60);
+
+    /// <summary>One that shows the installer's own windows: the person may be reading them.</summary>
+    public static readonly TimeSpan InteractiveAction = TimeSpan.FromHours(4);
+
+    /// <summary>The limit for one run of choco or winget, from its arguments.</summary>
+    public static TimeSpan For(IReadOnlyList<string> arguments)
+    {
+        string verb = arguments.Count > 0 ? arguments[0].ToLowerInvariant() : "";
+        if (verb is not ("install" or "upgrade" or "uninstall"))
+            return Query;
+        bool interactive = arguments.Any(a => a.Equals("--interactive", StringComparison.OrdinalIgnoreCase)
+            || a.Equals("--notsilent", StringComparison.OrdinalIgnoreCase));
+        return interactive ? InteractiveAction : SilentAction;
+    }
+}
+
+/// <summary>A package manager's program ran past its time limit and was stopped, with everything it had started.</summary>
+public sealed class ProcessTimedOutException(string program, TimeSpan limit)
+    : TimeoutException($"{Path.GetFileName(program)} did not finish within {Describe(limit)} and was stopped.")
+{
+    public TimeSpan Limit { get; } = limit;
+
+    private static string Describe(TimeSpan limit) =>
+        limit.TotalHours >= 1 && limit.TotalMinutes % 60 == 0 ? $"{limit.TotalHours:0} hour(s)"
+        : limit.TotalMinutes >= 1 ? $"{limit.TotalMinutes:0} minute(s)"
+        : $"{limit.TotalSeconds:0} second(s)";
+
+    /// <summary>What a manager reports for an install, update or uninstall that was stopped: started (something may
+    /// have changed; the engine's after-check looks), and failed.</summary>
+    internal ActionResult ToActionResult() => new() { Started = true, Success = false, Messages = [Message] };
+}
+
+internal sealed class ProcessRunner(Func<IReadOnlyList<string>, TimeSpan> limitFor) : IProcessRunner
+{
+    public ProcessRunner() : this(ProcessLimits.For)
+    {
+    }
+
     public async Task<(int ExitCode, string Output)> RunAsync(
         string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
@@ -33,11 +81,31 @@ internal sealed class ProcessRunner : IProcessRunner
         foreach (string argument in arguments)
             start.ArgumentList.Add(argument);
 
+        TimeSpan limit = limitFor(arguments);
         using Process process = Process.Start(start) ?? throw new InvalidOperationException($"{fileName} did not start.");
         Task<string> output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         Task<string> error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        // An installer is never killed half-way: cancelling stops waiting for nothing. It is checked before the start.
-        await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+        // An installer is not stopped because the caller stopped waiting (cancelling is checked before the start), only
+        // when it runs past its time limit: then it and everything it started are ended (E6).
+        using (CancellationTokenSource overrun = new(limit))
+        {
+            try
+            {
+                await process.WaitForExitAsync(overrun.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (overrun.IsCancellationRequested)
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                    // It ended on its own just now, or a part of the tree could not be ended.
+                }
+                throw new ProcessTimedOutException(fileName, limit);
+            }
+        }
         return (process.ExitCode, (await output.ConfigureAwait(false)) + (await error.ConfigureAwait(false)));
     }
 }
@@ -123,8 +191,15 @@ public sealed class WingetCli : IPackageInstaller
         // Throwing here (no winget) means "not started": the engine reports it with the other managers' errors.
         string winget = _locate() ?? throw new InvalidOperationException("winget.exe was not found on this PC.");
         cancellationToken.ThrowIfCancellationRequested();
-        (int exitCode, string output) = await _runner.RunAsync(winget, arguments, cancellationToken).ConfigureAwait(false);
-        return ToActionResult(exitCode, output);
+        try
+        {
+            (int exitCode, string output) = await _runner.RunAsync(winget, arguments, cancellationToken).ConfigureAwait(false);
+            return ToActionResult(exitCode, output);
+        }
+        catch (ProcessTimedOutException ex)
+        {
+            return ex.ToActionResult();
+        }
     }
 
     internal static ActionResult ToActionResult(int exitCode, string output)
