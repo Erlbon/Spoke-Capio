@@ -162,8 +162,15 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
         if (!_isElevated())
             throw new InvalidOperationException("Chocolatey needs administrator rights: run capio from an elevated prompt.");
         cancellationToken.ThrowIfCancellationRequested();
-        (int exitCode, string output) = await _runner.RunAsync(choco, arguments, cancellationToken).ConfigureAwait(false);
-        return ToActionResult(exitCode, output);
+        try
+        {
+            (int exitCode, string output) = await _runner.RunAsync(choco, arguments, cancellationToken).ConfigureAwait(false);
+            return ToActionResult(exitCode, output);
+        }
+        catch (ProcessTimedOutException ex)
+        {
+            return ex.ToActionResult();
+        }
     }
 
     internal static ActionResult ToActionResult(int exitCode, string output)
