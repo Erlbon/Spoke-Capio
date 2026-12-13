@@ -46,6 +46,20 @@ public class ProcessLimitsTests
     }
 
     [Fact]
+    public async Task A_program_left_running_that_holds_the_output_open_cannot_outlast_the_limit()
+    {
+        // cmd exits at once, but the ping it started in the background keeps cmd's output open for about 5 s.
+        string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        var runner = new ProcessRunner(_ => TimeSpan.FromSeconds(1));
+        Stopwatch clock = Stopwatch.StartNew();
+
+        await Assert.ThrowsAsync<ProcessTimedOutException>(() =>
+            runner.RunAsync(cmd, ["/c", "start", "/b", "ping", "-n", "6", "127.0.0.1"], CancellationToken.None));
+
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
     public async Task A_program_within_its_limit_answers_as_before()
     {
         string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");

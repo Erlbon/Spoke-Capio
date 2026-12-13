@@ -86,12 +86,14 @@ internal sealed class ProcessRunner(Func<IReadOnlyList<string>, TimeSpan> limitF
         Task<string> output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         Task<string> error = process.StandardError.ReadToEndAsync(CancellationToken.None);
         // An installer is not stopped because the caller stopped waiting (cancelling is checked before the start), only
-        // when it runs past its time limit: then it and everything it started are ended (E6).
+        // when it runs past its time limit: then it and everything it started are ended (E6). The limit also covers
+        // reading its output to the end: a program it started and left running may hold that open after it exits.
         using (CancellationTokenSource overrun = new(limit))
         {
             try
             {
                 await process.WaitForExitAsync(overrun.Token).ConfigureAwait(false);
+                await Task.WhenAll(output, error).WaitAsync(overrun.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (overrun.IsCancellationRequested)
             {
@@ -101,7 +103,8 @@ internal sealed class ProcessRunner(Func<IReadOnlyList<string>, TimeSpan> limitF
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
                 {
-                    // It ended on its own just now, or a part of the tree could not be ended.
+                    // It ended on its own just now, or a part of the tree could not be ended. A program left running
+                    // after it exited is not in its tree any more and is left alone: it may be the one just installed.
                 }
                 throw new ProcessTimedOutException(fileName, limit);
             }
