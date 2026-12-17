@@ -68,8 +68,6 @@ public sealed class InstallerManifest
         return new InstallerManifest(path, entries);
     }
 
-    public IReadOnlyList<string> Keys => _entries.Select(e => Text(e, "key")).ToList();
-
     /// <summary>The saved entry of a program: its version, file and SHA-256 (null when the program has none).</summary>
     public (string Version, string File, string Sha256)? Find(string key) =>
         _entries.LastOrDefault(e => Text(e, "key") == key) is { } e ? (Text(e, "version"), Text(e, "file"), Text(e, "sha256")) : null;
@@ -112,7 +110,7 @@ public sealed class InstallerManifest
 }
 
 /// <summary>The few fields of the manifest .yaml a download writes next to the installer (W11PPI's ConvertFrom-WingetManifest).</summary>
-public sealed record DownloadedManifest(string Id, string Version, string License, string Type, string Nested, string Sha256, string Url, string Silent)
+public sealed record DownloadedManifest(string Id, string Version, string License, string Type, string Sha256, string Silent)
 {
     /// <summary>
     /// Read with W11PPI's patterns (only never reading past the end of a line), so both tools see the same values: the first InstallerType in the file is
@@ -131,9 +129,7 @@ public sealed record DownloadedManifest(string Id, string Version, string Licens
             Get(@"^PackageVersion:[ \t]*(.+?)[ \t]*$"),
             Get(@"^License:[ \t]*(.+?)[ \t]*$"),
             Get(@"^\s*InstallerType:[ \t]*(\S+)"),
-            Get(@"^\s*NestedInstallerType:[ \t]*(\S+)"),
             Get(@"^\s+InstallerSha256:[ \t]*(\S+)"),
-            Get(@"^\s+InstallerUrl:[ \t]*(\S+)"),
             Get(@"^\s+Silent:[ \t]*(.+?)[ \t]*$"));
     }
 }

@@ -46,9 +46,6 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
 
     public string Name => ManagerName;
 
-    /// <summary>Whether choco.exe is on this PC.</summary>
-    public bool IsAvailable => _locate() is not null;
-
     public bool Handles(string source) => source.Equals(SourceName, StringComparison.OrdinalIgnoreCase);
 
     // ── Listing ──

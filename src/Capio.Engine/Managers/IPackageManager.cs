@@ -6,7 +6,7 @@ namespace Capio.Engine.Managers;
 
 /// <summary>
 /// One package manager (Pinget, winget, Chocolatey), modelled on UniGetUI's IPackageManager.
-/// Listing and search for now; install, update and uninstall come in slice 3 (docs/DESIGN.md, section 11).
+/// Listing and search; install, update and uninstall are in <see cref="IPackageInstaller"/>.
 /// </summary>
 public interface IPackageManager
 {

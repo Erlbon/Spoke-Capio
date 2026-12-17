@@ -52,9 +52,6 @@ public sealed partial class ProgramsEngine : IDisposable
 
     public IReadOnlyList<IPackageManager> Managers => _managers;
 
-    /// <summary>The managers that install, update and uninstall, in fallback order.</summary>
-    public IReadOnlyList<IPackageInstaller> Installers => _installers;
-
     /// <summary>Holds and confirmed matches.</summary>
     public StateStore State { get; }
 
