@@ -13,6 +13,14 @@ internal static class Download
         stderr ??= Console.Error;
         string deploy = Path.GetFullPath(line.W11ppi!);
 
+        int Fail(string message)
+        {
+            if (line.Json)
+                stdout.WriteLine(Output.ToJson(new JsonDocumentOut { Command = "download", Ok = false, Downloads = [], Error = message }));
+            stderr.WriteLine($"error: {message}");
+            return ExitCodes.Failed;
+        }
+
         IReadOnlyList<StickProgram> selected;
         string mode;
         try
@@ -40,30 +48,34 @@ internal static class Download
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            string message = $"Could not read W11PPI's catalogue in {deploy}: {ex.Message}";
-            if (line.Json)
-                stdout.WriteLine(Output.ToJson(new JsonDocumentOut { Command = "download", Ok = false, Downloads = [], Error = message }));
-            stderr.WriteLine($"error: {message}");
-            return ExitCodes.Failed;
+            return Fail($"Could not read W11PPI's catalogue in {deploy}: {ex.Message}");
         }
 
         if (!line.Json)
             stdout.WriteLine($"{selected.Count} program(s) selected ({mode}). Through Pinget, source winget.{(line.Plan ? "   PLAN ONLY: nothing is downloaded or changed" : "")}");
 
         StickFiller filler = new(source);
-        IReadOnlyList<StickItem> items = filler.Run(deploy, selected,
-            new StickOptions { Plan = line.Plan, NoUpdate = line.NoUpdate, Force = line.Force },
-            item =>
-            {
-                if (line.Json)
-                    return;
-                stdout.WriteLine($"  [{item.Action}] {item.Key}: {item.Detail}");
-                if (item.Saved is { } s)
-                    stdout.WriteLine($"      saved {s.File} ({s.Size / 1048576.0:N1} MB, {(s.Args.Length > 0 ? "silent: " + s.Args : "silent by the engine")})");
-                if (item.Error is { } e)
-                    stdout.WriteLine($"      FAILED {item.Key}: {e}");
-            },
-            cancellationToken);
+        IReadOnlyList<StickItem> items;
+        try
+        {
+            items = filler.Run(deploy, selected,
+                new StickOptions { Plan = line.Plan, NoUpdate = line.NoUpdate, Force = line.Force },
+                item =>
+                {
+                    if (line.Json)
+                        return;
+                    stdout.WriteLine($"  [{item.Action}] {item.Key}: {item.Detail}");
+                    if (item.Saved is { } s)
+                        stdout.WriteLine($"      saved {s.File} ({s.Size / 1048576.0:N1} MB, {(s.Args.Length > 0 ? "silent: " + s.Args : "silent by the engine")})");
+                    if (item.Error is { } e)
+                        stdout.WriteLine($"      FAILED {item.Key}: {e}");
+                },
+                cancellationToken);
+        }
+        catch (InvalidDataException ex)
+        {
+            return Fail($"Could not read the installer manifest: {ex.Message}");
+        }
 
         List<StickItem> failed = items.Where(i => i.Error is not null).ToList();
         if (line.Json)

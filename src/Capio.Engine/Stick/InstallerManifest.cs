@@ -44,19 +44,26 @@ public sealed class InstallerManifest
         _entries = entries;
     }
 
-    /// <summary>The manifest of a Deploy folder; empty when there is none or it cannot be read (as W11PPI treats it).</summary>
+    /// <summary>
+    /// The manifest of a Deploy folder; empty when there is none. A file that cannot be read throws
+    /// <see cref="InvalidDataException"/>: Save would otherwise overwrite the record of every other program on the stick.
+    /// </summary>
     public static InstallerManifest Load(string deployDir)
     {
         string path = Path.Combine(deployDir, "Installers", "manifest.json");
         List<JsonObject> entries = [];
-        try
+        if (System.IO.File.Exists(path))
         {
-            if (System.IO.File.Exists(path) && JsonNode.Parse(System.IO.File.ReadAllText(path))?["installers"] is JsonArray list)
+            try
+            {
+                if (JsonNode.Parse(System.IO.File.ReadAllText(path))?["installers"] is not JsonArray list)
+                    throw new JsonException("it has no \"installers\" list");
                 entries = list.OfType<JsonObject>().Select(e => (JsonObject)e.DeepClone()).ToList();
-        }
-        catch (JsonException)
-        {
-            entries = [];
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException($"{path} cannot be read ({ex.Message}). Fix or move the file; Capio does not overwrite it.", ex);
+            }
         }
         return new InstallerManifest(path, entries);
     }

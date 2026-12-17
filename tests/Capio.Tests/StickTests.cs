@@ -296,6 +296,25 @@ public sealed class StickTests : IDisposable
         Assert.NotNull(downloads.Single(d => d!["key"]!.GetValue<string>() == "Plain.Id")!["error"]);
     }
 
+    [Theory]
+    [InlineData("{ this is not json")]
+    [InlineData("""{ "note": "no list here" }""")]
+    public void A_manifest_that_cannot_be_read_stops_the_run_and_is_not_overwritten(string damaged)
+    {
+        WriteManifest(damaged);
+        FakeSource source = new();
+        source.Offer("PuTTY.PuTTY", "0.85", "wix", ".msi");
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("manifest.json cannot be read", ((JsonObject)JsonNode.Parse(stdout.ToString())!)["error"]!.GetValue<string>());
+        Assert.Equal(damaged, File.ReadAllText(Path.Combine(_deploy, "Installers", "manifest.json")));
+        Assert.Empty(source.Downloads);
+    }
+
     // ── Helpers ──
 
     private IReadOnlyList<StickItem> Fill(FakeSource source, params string[] keys) =>
