@@ -150,6 +150,23 @@ public sealed class EngineTests : IDisposable
     }
 
     [Fact]
+    public async Task An_unreadable_matches_file_gives_a_warning_not_a_failure_and_is_left_alone()
+    {
+        Directory.CreateDirectory(_dir);
+        string matches = Path.Combine(_dir, "matches.json");
+        File.WriteAllText(matches, "{ not json");
+        using var engine = Engine(new PingetManager(Rows(Row("A.A", "A", "1", "2"))));
+
+        ScanResult<InstalledPackage> installed = await engine.ListInstalledAsync();
+
+        Assert.Single(installed.Items);
+        Assert.Contains("matches.json", Assert.Single(installed.Warnings));
+        Assert.Single((await engine.FindUpdatesAsync()).Items);
+        await Assert.ThrowsAsync<InvalidDataException>(() => engine.ConfirmMatchAsync("winget", "A.A"));
+        Assert.Equal("{ not json", File.ReadAllText(matches));
+    }
+
+    [Fact]
     public async Task Confirming_an_id_nothing_has_finds_nothing_and_stores_nothing()
     {
         using var engine = Engine(new PingetManager(Rows(Row("A.A", "A", "1", "2"))));

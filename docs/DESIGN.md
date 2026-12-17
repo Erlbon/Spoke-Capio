@@ -88,7 +88,7 @@ Portable packages: winget and Pinget name the uninstall key of a portable packag
 - `SkipVersion`: skip one version and offer the next;
 - `Until`: pause until a date (updates are offered again from that day).
 
-Capio keeps holds itself instead of using Pinget's pins, so holds work the same for Pinget, winget and Chocolatey. `FindUpdatesAsync` leaves held programs out. `capio updates --include-held` shows them with the reason. Both state files are written whole to a temporary file and then moved into place. A file Capio cannot read is never overwritten: the change is refused with an error.
+Capio keeps holds itself instead of using Pinget's pins, so holds work the same for Pinget, winget and Chocolatey. `FindUpdatesAsync` leaves held programs out. `capio updates --include-held` shows them with the reason. Both state files are written whole to a temporary file and then moved into place. A file Capio cannot read is never overwritten: the change is refused with an error. An unreadable `matches.json` does not stop listing, updating or installing: it gives a warning and no match counts as confirmed until the file is fixed.
 
 ## 6. The shared program list
 
