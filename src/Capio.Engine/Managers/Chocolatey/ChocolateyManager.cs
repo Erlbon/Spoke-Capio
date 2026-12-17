@@ -46,9 +46,6 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
 
     public string Name => ManagerName;
 
-    /// <summary>Whether choco.exe is on this PC.</summary>
-    public bool IsAvailable => _locate() is not null;
-
     public bool Handles(string source) => source.Equals(SourceName, StringComparison.OrdinalIgnoreCase);
 
     // ── Listing ──
@@ -175,11 +172,7 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
 
     internal static ActionResult ToActionResult(int exitCode, string output)
     {
-        List<string> lines = output
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => line.Any(char.IsLetterOrDigit))
-            .TakeLast(15)
-            .ToList();
+        List<string> lines = ProcessRunner.LastLines(output);
         // Chocolatey's "upgraded 0/1 packages" / "installed 0/0 packages": nothing was done.
         bool nothingDone = NothingDone().IsMatch(output);
 

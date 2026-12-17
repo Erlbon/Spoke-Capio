@@ -44,24 +44,29 @@ public sealed class InstallerManifest
         _entries = entries;
     }
 
-    /// <summary>The manifest of a Deploy folder; empty when there is none or it cannot be read (as W11PPI treats it).</summary>
+    /// <summary>
+    /// The manifest of a Deploy folder; empty when there is none. A file that cannot be read throws
+    /// <see cref="InvalidDataException"/>: Save would otherwise overwrite the record of every other program on the stick.
+    /// </summary>
     public static InstallerManifest Load(string deployDir)
     {
         string path = Path.Combine(deployDir, "Installers", "manifest.json");
         List<JsonObject> entries = [];
-        try
+        if (System.IO.File.Exists(path))
         {
-            if (System.IO.File.Exists(path) && JsonNode.Parse(System.IO.File.ReadAllText(path))?["installers"] is JsonArray list)
+            try
+            {
+                if (JsonNode.Parse(System.IO.File.ReadAllText(path))?["installers"] is not JsonArray list)
+                    throw new JsonException("it has no \"installers\" list");
                 entries = list.OfType<JsonObject>().Select(e => (JsonObject)e.DeepClone()).ToList();
-        }
-        catch (JsonException)
-        {
-            entries = [];
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException($"{path} cannot be read ({ex.Message}). Fix or move the file; Capio does not overwrite it.", ex);
+            }
         }
         return new InstallerManifest(path, entries);
     }
-
-    public IReadOnlyList<string> Keys => _entries.Select(e => Text(e, "key")).ToList();
 
     /// <summary>The saved entry of a program: its version, file and SHA-256 (null when the program has none).</summary>
     public (string Version, string File, string Sha256)? Find(string key) =>
@@ -100,12 +105,11 @@ public sealed class InstallerManifest
         System.IO.File.Move(temp, _path, overwrite: true);
     }
 
-    private static string Text(JsonObject o, string name) =>
-        o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
+    private static string Text(JsonObject o, string name) => W11ppiCatalog.Text(o, name);
 }
 
 /// <summary>The few fields of the manifest .yaml a download writes next to the installer (W11PPI's ConvertFrom-WingetManifest).</summary>
-public sealed record DownloadedManifest(string Id, string Version, string License, string Type, string Nested, string Sha256, string Url, string Silent)
+public sealed record DownloadedManifest(string Id, string Version, string License, string Type, string Sha256, string Silent)
 {
     /// <summary>
     /// Read with W11PPI's patterns (only never reading past the end of a line), so both tools see the same values: the first InstallerType in the file is
@@ -124,9 +128,7 @@ public sealed record DownloadedManifest(string Id, string Version, string Licens
             Get(@"^PackageVersion:[ \t]*(.+?)[ \t]*$"),
             Get(@"^License:[ \t]*(.+?)[ \t]*$"),
             Get(@"^\s*InstallerType:[ \t]*(\S+)"),
-            Get(@"^\s*NestedInstallerType:[ \t]*(\S+)"),
             Get(@"^\s+InstallerSha256:[ \t]*(\S+)"),
-            Get(@"^\s+InstallerUrl:[ \t]*(\S+)"),
             Get(@"^\s+Silent:[ \t]*(.+?)[ \t]*$"));
     }
 }

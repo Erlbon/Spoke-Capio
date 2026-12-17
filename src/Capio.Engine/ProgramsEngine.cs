@@ -52,9 +52,6 @@ public sealed partial class ProgramsEngine : IDisposable
 
     public IReadOnlyList<IPackageManager> Managers => _managers;
 
-    /// <summary>The managers that install, update and uninstall, in fallback order.</summary>
-    public IReadOnlyList<IPackageInstaller> Installers => _installers;
-
     /// <summary>Holds and confirmed matches.</summary>
     public StateStore State { get; }
 
@@ -66,8 +63,30 @@ public sealed partial class ProgramsEngine : IDisposable
             // One row per installed copy: two copies of one package (side-by-side versions) are both kept.
             distinct: p => (p.Key, p.LocalId.ToUpperInvariant()),
             installedOf: p => p).ConfigureAwait(false);
-        IReadOnlyList<MatchConfirmation> confirmed = State.GetConfirmations();
-        return result with { Items = result.Items.Select(p => ApplyConfirmation(p, confirmed)).ToList() };
+        IReadOnlyList<MatchConfirmation> confirmed = ReadConfirmations(out string? warning);
+        return result with
+        {
+            Items = result.Items.Select(p => ApplyConfirmation(p, confirmed)).ToList(),
+            Warnings = warning is null ? result.Warnings : [.. result.Warnings, warning],
+        };
+    }
+
+    /// <summary>
+    /// Confirmations only lift a name-only match to confirmed, so none is the safe default when matches.json cannot be
+    /// read: listing and installing still work. Changing the file stays refused.
+    /// </summary>
+    private IReadOnlyList<MatchConfirmation> ReadConfirmations(out string? warning)
+    {
+        try
+        {
+            warning = null;
+            return State.GetConfirmations();
+        }
+        catch (InvalidDataException ex)
+        {
+            warning = $"{ex.Message} Confirmed matches are ignored until then.";
+            return [];
+        }
     }
 
     /// <summary>
@@ -80,7 +99,7 @@ public sealed partial class ProgramsEngine : IDisposable
             m => m.FindUpdatesAsync(cancellationToken), u => u.Key, u => u.Installed.Name, cancellationToken,
             installedOf: u => u.Installed).ConfigureAwait(false);
 
-        IReadOnlyList<MatchConfirmation> confirmed = State.GetConfirmations();
+        IReadOnlyList<MatchConfirmation> confirmed = ReadConfirmations(out string? warning);
         IReadOnlyList<Hold> holds = State.GetHolds();
         DateOnly today = _today();
 
@@ -92,7 +111,7 @@ public sealed partial class ProgramsEngine : IDisposable
                 continue;
             items.Add(update with { Installed = ApplyConfirmation(update.Installed, confirmed), HeldBy = hold });
         }
-        return result with { Items = items };
+        return result with { Items = items, Warnings = warning is null ? result.Warnings : [.. result.Warnings, warning] };
     }
 
     /// <summary>Packages in the catalogues that match a search.</summary>

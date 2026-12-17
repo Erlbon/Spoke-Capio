@@ -6,7 +6,7 @@ using Capio.Engine.Packages;
 namespace Capio.Engine.Managers;
 
 /// <summary>
-/// A manager that can install, update and uninstall (Pinget, then system winget as backup; Chocolatey later).
+/// A manager that can install, update and uninstall (Pinget, system winget as backup, and Chocolatey).
 /// Modelled on UniGetUI's package operations. Every call names the package by source + id; updates and uninstalls
 /// get the installed program as Capio found it, so the manager can aim at that one installed copy.
 /// <para>

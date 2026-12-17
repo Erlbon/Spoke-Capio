@@ -88,7 +88,7 @@ Portable packages: winget and Pinget name the uninstall key of a portable packag
 - `SkipVersion`: skip one version and offer the next;
 - `Until`: pause until a date (updates are offered again from that day).
 
-Capio keeps holds itself instead of using Pinget's pins, so holds work the same for Pinget, winget and Chocolatey. `FindUpdatesAsync` leaves held programs out. `capio updates --include-held` shows them with the reason. Both state files are written whole to a temporary file and then moved into place. A file Capio cannot read is never overwritten: the change is refused with an error.
+Capio keeps holds itself instead of using Pinget's pins, so holds work the same for Pinget, winget and Chocolatey. `FindUpdatesAsync` leaves held programs out. `capio updates --include-held` shows them with the reason. Both state files are written whole to a temporary file and then moved into place. A file Capio cannot read is never overwritten: the change is refused with an error. An unreadable `matches.json` does not stop listing, updating or installing: it gives a warning and no match counts as confirmed until the file is fixed.
 
 ## 6. The shared program list
 
@@ -148,7 +148,7 @@ download instead of `winget download`:
   every program, UTF-8 without BOM.
 - When the package gives no silent switch for an Inno installer, Capio uses the one `winget download` writes into the manifest
   (`/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`); Pinget keeps the manifest as published.
-- `--plan` downloads and changes nothing. Exit code 1 when a download or its check failed; programs left on their online
+- `--plan` downloads and changes nothing. Exit code 1 when a download, its check or a program's lookup failed, when a key given with `--id` or `--chosen` is not in the catalogue (the other programs are still saved), or when an existing `manifest.json` cannot be read (nothing is changed); programs left on their online
   method are listed, as Save-Installers does.
 
 Compared with Save-Installers on 10 Dec 2026 (W11PPI's catalogue, copies of its Deploy folder): the plans for all 48 open-source
@@ -156,7 +156,7 @@ programs gave the same action and version for each; five downloads (putty, winsc
 SHA-256, size, version, licence, installer type and switches. The file names differ only in winget's locale suffix (`_en-US`)
 and in NanaZip keeping its real ending, `.msixbundle` (W11PPI's engine takes both).
 
-Built: every command above. Chocolatey's packages use `--source chocolatey`; `search` without `--source` looks in both catalogues (Chocolatey's most popular first). Installers run silently unless `--interactive` is given. The JSON of `install`, `update` and `uninstall` has an `operations` list: kind, source, id, name, outcome (`done`, `nothingToDo`, `refused`, `failed`), ok, doneBy (`pinget` or `winget`), fromVersion, toVersion, exitCode, rebootRequired, message, log. For `update --all` the exit code is 1 only when an update failed.
+Built: every command above. Chocolatey's packages use `--source chocolatey`; `search` without `--source` looks in both catalogues (Chocolatey's most popular first). Installers run silently unless `--interactive` is given. The JSON of `install`, `update` and `uninstall` has an `operations` list: kind, source, id, name, outcome (`done`, `nothingToDo`, `refused`, `failed`), ok, doneBy (`pinget` or `winget`), fromVersion, toVersion, exitCode, rebootRequired, message, log. For `update --all` the exit code is 1 only when an update failed. For `install --list` it is also 1 when a program is refused (for example because its agreements were not accepted), since the install did not happen.
 
 - `--json` writes one JSON document on stdout (versioned: `"schema": 1`). Messages go to stderr.
 - Exit codes: 0 done, 1 something failed (details in the JSON), 2 bad command line, 3 no package manager could run.

@@ -85,6 +85,18 @@ public sealed class StickTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => W11ppiCatalog.Read(Path.Combine(_deploy, "Packs")));
     }
 
+    [Theory]
+    [InlineData("..")]
+    [InlineData("")]
+    [InlineData("a/b")]
+    public void A_key_that_is_not_a_folder_name_is_refused_before_anything_can_be_deleted(string id)
+    {
+        File.WriteAllText(Path.Combine(_deploy, "Packs", "30-bad.json"),
+            $$"""{ "category": "bad", "packages": [ { "manager": "pinget", "id": "{{id}}" } ] }""");
+
+        Assert.Throws<InvalidDataException>(() => W11ppiCatalog.Read(_deploy));
+    }
+
     // ── W11PPI's rules ──
 
     [Theory]
@@ -196,6 +208,21 @@ public sealed class StickTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_lookup_is_an_error_and_the_command_exits_1()
+    {
+        FakeSource source = new() { LookupError = new HttpRequestException("no network") };
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        JsonObject doc = (JsonObject)JsonNode.Parse(stdout.ToString())!;
+        Assert.False(doc["ok"]!.GetValue<bool>());
+        Assert.Equal("no network", doc["downloads"]![0]!["error"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void A_manifest_without_a_hash_is_refused()
     {
         FakeSource source = new();
@@ -284,6 +311,42 @@ public sealed class StickTests : IDisposable
         Assert.NotNull(downloads.Single(d => d!["key"]!.GetValue<string>() == "Plain.Id")!["error"]);
     }
 
+    [Fact]
+    public void A_key_the_catalogue_does_not_have_fails_the_command_but_the_others_are_still_saved()
+    {
+        FakeSource source = new();
+        source.Offer("PuTTY.PuTTY", "0.85", "wix", ".msi");
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty,gti", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        JsonObject doc = (JsonObject)JsonNode.Parse(stdout.ToString())!;
+        Assert.False(doc["ok"]!.GetValue<bool>());
+        Assert.Contains("gti", doc["error"]!.GetValue<string>());
+        Assert.Equal(["PuTTY.PuTTY"], source.Downloads);
+    }
+
+    [Theory]
+    [InlineData("{ this is not json")]
+    [InlineData("""{ "note": "no list here" }""")]
+    public void A_manifest_that_cannot_be_read_stops_the_run_and_is_not_overwritten(string damaged)
+    {
+        WriteManifest(damaged);
+        FakeSource source = new();
+        source.Offer("PuTTY.PuTTY", "0.85", "wix", ".msi");
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("manifest.json cannot be read", ((JsonObject)JsonNode.Parse(stdout.ToString())!)["error"]!.GetValue<string>());
+        Assert.Equal(damaged, File.ReadAllText(Path.Combine(_deploy, "Installers", "manifest.json")));
+        Assert.Empty(source.Downloads);
+    }
+
     // ── Helpers ──
 
     private IReadOnlyList<StickItem> Fill(FakeSource source, params string[] keys) =>
@@ -313,13 +376,15 @@ public sealed class StickTests : IDisposable
     {
         private readonly Dictionary<string, (string Version, string Type, string Ext, bool WrongHash, bool NoHash, bool Prohibited, string Nested)> _offers = [];
         public List<string> Downloads { get; } = [];
+        public Exception? LookupError { get; init; }
 
         public void Offer(string id, string version, string type, string ext,
             bool wrongHash = false, bool noHash = false, bool prohibited = false, string nested = "") =>
             _offers[id] = (version, type, ext, wrongHash, noHash, prohibited, nested);
 
         public LatestInstaller? Latest(string wingetId) =>
-            _offers.TryGetValue(wingetId, out var o) ? new LatestInstaller(o.Version, o.Type, o.Prohibited, o.Nested) : null;
+            LookupError is not null ? throw LookupError
+            : _offers.TryGetValue(wingetId, out var o) ? new LatestInstaller(o.Version, o.Type, o.Prohibited, o.Nested) : null;
 
         public DownloadedFile Download(string wingetId, string folder)
         {

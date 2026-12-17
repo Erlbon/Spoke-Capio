@@ -191,19 +191,15 @@ static async Task<int> Confirm(ProgramsEngine engine, CommandLine line, Cancella
         return ExitCodes.Failed;
     }
 
-    InstalledPackage first = found[0];
-    string message = first.Match == MatchConfidence.NameOnly
-        ? $"Confirmed: {first.Name} ({first.LocalId}) is {first.Key.Source}/{first.Key.Id}. It can now be updated."
-        : $"{first.Name} was already confirmed ({first.MatchedBy}); nothing to do.";
-    JsonDocumentOut document = new()
+    JsonDocumentOut document = Output.ConfirmDocument(line.Source, line.Target!, found);
+    if (!document.Ok)
     {
-        Command = "confirm",
-        Ok = true,
-        Items = found.Select(p => JsonPackageOut.From(
-            p.Match == MatchConfidence.NameOnly ? p with { Match = MatchConfidence.Confirmed, MatchedBy = "user" } : p)).ToList(),
-        Message = message,
-    };
-    Report(line, document, message);
+        if (line.Json)
+            Console.WriteLine(Output.ToJson(document));
+        Console.Error.WriteLine($"error: {document.Error}");
+        return ExitCodes.Failed;
+    }
+    Report(line, document, document.Message!);
     return ExitCodes.Done;
 }
 
@@ -248,7 +244,7 @@ static async Task<int> Operate(ProgramsEngine engine, CommandLine line, Cancella
         _ => [await engine.UninstallAsync(line.Source, id, options, ct)],
     };
 
-    JsonDocumentOut document = Output.OperationsDocument(CommandLine.Name(line.Command), results, isList: line.All || list is not null);
+    JsonDocumentOut document = Output.OperationsDocument(CommandLine.Name(line.Command), results, refusedIsOk: line.All);
     if (line.Json)
     {
         Console.WriteLine(Output.ToJson(document));

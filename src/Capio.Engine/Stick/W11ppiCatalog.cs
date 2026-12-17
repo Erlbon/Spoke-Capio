@@ -159,6 +159,9 @@ public static class W11ppiCatalog
     private static StickProgram ToProgram(JsonObject p)
     {
         string id = Text(p, "id");
+        // The key becomes a folder name under Installers, which is deleted recursively when a download replaces it.
+        if (id.Length == 0 || id is "." or ".." || id != Path.GetFileName(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new InvalidDataException($"a package has the id \"{id}\", which cannot be used as a folder name");
         string manager = Text(p, "manager");
         return new StickProgram(
             id,
@@ -186,6 +189,7 @@ public static class W11ppiCatalog
         return manager is "winget" or "pinget" && id.Length > 0 ? id : null;
     }
 
-    private static string Text(JsonObject o, string name) =>
+    /// <summary>A string field, trimmed; empty when the field is missing or not a string.</summary>
+    internal static string Text(JsonObject o, string name) =>
         o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>().Trim() : "";
 }

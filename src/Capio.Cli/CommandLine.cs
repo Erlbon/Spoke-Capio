@@ -96,7 +96,8 @@ internal sealed record CommandLine(CapioCommand Command)
         would happen; --no-update keeps saved programs as they are; --force downloads everything again.
 
         Exit codes: 0 done, 1 failed, 2 bad command line, 3 no package manager could run.
-        For update --all: 1 only when an update failed; refused ones (held, "check") are listed.
+        For update --all: 1 only when an update failed; refused ones ("check") are listed, held ones are left out.
+        For install --list: 1 also when a program is refused (for example its agreements were not accepted).
         """;
 
     private static readonly Dictionary<string, CapioCommand> Commands = new(StringComparer.OrdinalIgnoreCase)
