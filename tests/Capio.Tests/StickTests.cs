@@ -85,6 +85,18 @@ public sealed class StickTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => W11ppiCatalog.Read(Path.Combine(_deploy, "Packs")));
     }
 
+    [Theory]
+    [InlineData("..")]
+    [InlineData("")]
+    [InlineData("a/b")]
+    public void A_key_that_is_not_a_folder_name_is_refused_before_anything_can_be_deleted(string id)
+    {
+        File.WriteAllText(Path.Combine(_deploy, "Packs", "30-bad.json"),
+            $$"""{ "category": "bad", "packages": [ { "manager": "pinget", "id": "{{id}}" } ] }""");
+
+        Assert.Throws<InvalidDataException>(() => W11ppiCatalog.Read(_deploy));
+    }
+
     // ── W11PPI's rules ──
 
     [Theory]
