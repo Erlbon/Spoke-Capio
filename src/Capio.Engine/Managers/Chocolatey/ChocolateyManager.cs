@@ -172,11 +172,7 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
 
     internal static ActionResult ToActionResult(int exitCode, string output)
     {
-        List<string> lines = output
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => line.Any(char.IsLetterOrDigit))
-            .TakeLast(15)
-            .ToList();
+        List<string> lines = ProcessRunner.LastLines(output);
         // Chocolatey's "upgraded 0/1 packages" / "installed 0/0 packages": nothing was done.
         bool nothingDone = NothingDone().IsMatch(output);
 

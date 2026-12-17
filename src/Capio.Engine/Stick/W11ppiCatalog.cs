@@ -189,6 +189,7 @@ public static class W11ppiCatalog
         return manager is "winget" or "pinget" && id.Length > 0 ? id : null;
     }
 
-    private static string Text(JsonObject o, string name) =>
+    /// <summary>A string field, trimmed; empty when the field is missing or not a string.</summary>
+    internal static string Text(JsonObject o, string name) =>
         o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>().Trim() : "";
 }

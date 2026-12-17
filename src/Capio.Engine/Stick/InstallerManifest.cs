@@ -105,8 +105,7 @@ public sealed class InstallerManifest
         System.IO.File.Move(temp, _path, overwrite: true);
     }
 
-    private static string Text(JsonObject o, string name) =>
-        o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
+    private static string Text(JsonObject o, string name) => W11ppiCatalog.Text(o, name);
 }
 
 /// <summary>The few fields of the manifest .yaml a download writes next to the installer (W11PPI's ConvertFrom-WingetManifest).</summary>

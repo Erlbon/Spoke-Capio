@@ -68,6 +68,13 @@ internal sealed class ProcessRunner(Func<IReadOnlyList<string>, TimeSpan> limitF
     {
     }
 
+    /// <summary>The last 15 lines of a program's output that hold a letter or digit (progress bars and spinners dropped).</summary>
+    internal static List<string> LastLines(string output) => output
+        .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(line => line.Any(char.IsLetterOrDigit))
+        .TakeLast(15)
+        .ToList();
+
     public async Task<(int ExitCode, string Output)> RunAsync(
         string fileName, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
@@ -207,11 +214,7 @@ public sealed class WingetCli : IPackageInstaller
 
     internal static ActionResult ToActionResult(int exitCode, string output)
     {
-        List<string> lines = output
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => line.Any(char.IsLetterOrDigit)) // drop progress bars and spinners
-            .TakeLast(15)
-            .ToList();
+        List<string> lines = ProcessRunner.LastLines(output);
 
         return exitCode switch
         {
