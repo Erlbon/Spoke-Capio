@@ -208,6 +208,21 @@ public sealed class StickTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_lookup_is_an_error_and_the_command_exits_1()
+    {
+        FakeSource source = new() { LookupError = new HttpRequestException("no network") };
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        JsonObject doc = (JsonObject)JsonNode.Parse(stdout.ToString())!;
+        Assert.False(doc["ok"]!.GetValue<bool>());
+        Assert.Equal("no network", doc["downloads"]![0]!["error"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void A_manifest_without_a_hash_is_refused()
     {
         FakeSource source = new();
@@ -344,13 +359,15 @@ public sealed class StickTests : IDisposable
     {
         private readonly Dictionary<string, (string Version, string Type, string Ext, bool WrongHash, bool NoHash, bool Prohibited, string Nested)> _offers = [];
         public List<string> Downloads { get; } = [];
+        public Exception? LookupError { get; init; }
 
         public void Offer(string id, string version, string type, string ext,
             bool wrongHash = false, bool noHash = false, bool prohibited = false, string nested = "") =>
             _offers[id] = (version, type, ext, wrongHash, noHash, prohibited, nested);
 
         public LatestInstaller? Latest(string wingetId) =>
-            _offers.TryGetValue(wingetId, out var o) ? new LatestInstaller(o.Version, o.Type, o.Prohibited, o.Nested) : null;
+            LookupError is not null ? throw LookupError
+            : _offers.TryGetValue(wingetId, out var o) ? new LatestInstaller(o.Version, o.Type, o.Prohibited, o.Nested) : null;
 
         public DownloadedFile Download(string wingetId, string folder)
         {

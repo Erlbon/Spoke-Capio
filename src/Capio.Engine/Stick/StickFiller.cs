@@ -133,7 +133,7 @@ public sealed class StickFiller
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return new StickItem(p.Key, wid, StickAction.NotFound, $"could not look {wid} up: {ex.Message}");
+                return new StickItem(p.Key, wid, StickAction.NotFound, $"could not look {wid} up") { Error = ex.Message };
             }
 
             var entry = manifest.Find(p.Key);
