@@ -22,6 +22,7 @@ internal static class Download
         }
 
         IReadOnlyList<StickProgram> selected;
+        IReadOnlyList<string> unknown;
         string mode;
         try
         {
@@ -42,9 +43,7 @@ internal static class Download
                 (selection, mode) = (StickSelection.All, "all");
             }
             selected = W11ppiCatalog.Select(catalog, selection, keys);
-            foreach (string key in keys.Where(k => catalog.All(p => p.Key != k)))
-                if (!line.Json)
-                    stderr.WriteLine($"note: '{key}' is not a program of the catalog");
+            unknown = keys.Where(k => catalog.All(p => p.Key != k)).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -78,14 +77,17 @@ internal static class Download
         }
 
         List<StickItem> failed = items.Where(i => i.Error is not null).ToList();
+        string? unknownError = unknown.Count > 0 ? "Not programs of the catalogue: " + string.Join(", ", unknown) : null;
+        bool ok = failed.Count == 0 && unknownError is null;
         if (line.Json)
         {
             stdout.WriteLine(Output.ToJson(new JsonDocumentOut
             {
                 Command = "download",
-                Ok = failed.Count == 0,
+                Ok = ok,
                 Downloads = items.Select(JsonDownloadOut.From).ToList(),
                 Message = Summary(items),
+                Error = unknownError,
             }));
         }
         else
@@ -98,7 +100,9 @@ internal static class Download
             if (failed.Count > 0)
                 stderr.WriteLine("Failed: " + string.Join("; ", failed.Select(i => $"{i.Key} ({i.Error})")));
         }
-        return failed.Count == 0 ? ExitCodes.Done : ExitCodes.Failed;
+        if (unknownError is not null)
+            stderr.WriteLine($"error: {unknownError}");
+        return ok ? ExitCodes.Done : ExitCodes.Failed;
     }
 
     private static string Summary(IReadOnlyList<StickItem> items) =>

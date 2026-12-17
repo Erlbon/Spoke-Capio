@@ -311,6 +311,23 @@ public sealed class StickTests : IDisposable
         Assert.NotNull(downloads.Single(d => d!["key"]!.GetValue<string>() == "Plain.Id")!["error"]);
     }
 
+    [Fact]
+    public void A_key_the_catalogue_does_not_have_fails_the_command_but_the_others_are_still_saved()
+    {
+        FakeSource source = new();
+        source.Offer("PuTTY.PuTTY", "0.85", "wix", ".msi");
+        StringWriter stdout = new(), stderr = new();
+        CommandLine line = CommandLine.Parse(["download", "--w11ppi", _deploy, "--id", "putty,gti", "--json"]).Line!;
+
+        int exit = Download.Run(line, source, CancellationToken.None, stdout, stderr);
+
+        Assert.Equal(1, exit);
+        JsonObject doc = (JsonObject)JsonNode.Parse(stdout.ToString())!;
+        Assert.False(doc["ok"]!.GetValue<bool>());
+        Assert.Contains("gti", doc["error"]!.GetValue<string>());
+        Assert.Equal(["PuTTY.PuTTY"], source.Downloads);
+    }
+
     [Theory]
     [InlineData("{ this is not json")]
     [InlineData("""{ "note": "no list here" }""")]

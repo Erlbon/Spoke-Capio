@@ -148,7 +148,7 @@ download instead of `winget download`:
   every program, UTF-8 without BOM.
 - When the package gives no silent switch for an Inno installer, Capio uses the one `winget download` writes into the manifest
   (`/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`); Pinget keeps the manifest as published.
-- `--plan` downloads and changes nothing. Exit code 1 when a download or its check failed; programs left on their online
+- `--plan` downloads and changes nothing. Exit code 1 when a download, its check or a program's lookup failed, when a key given with `--id` or `--chosen` is not in the catalogue (the other programs are still saved), or when an existing `manifest.json` cannot be read (nothing is changed); programs left on their online
   method are listed, as Save-Installers does.
 
 Compared with Save-Installers on 10 Dec 2026 (W11PPI's catalogue, copies of its Deploy folder): the plans for all 48 open-source
