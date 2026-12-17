@@ -216,12 +216,42 @@ internal static class Output
         Message = message,
     };
 
-    /// <param name="isList">update --all or install --list: ok unless something failed (refused ones are listed).
-    /// One program: ok only when done or nothing to do.</param>
-    public static JsonDocumentOut OperationsDocument(string command, IReadOnlyList<OperationResult> results, bool isList = false) => new()
+    /// <summary>
+    /// What capio confirm reports for the programs found. A name-only row is stored only when it has a local id, so only
+    /// those are reported as confirmed; the others are named, and when none was stored the command failed.
+    /// </summary>
+    public static JsonDocumentOut ConfirmDocument(string source, string id, IReadOnlyList<InstalledPackage> found)
+    {
+        bool Stored(InstalledPackage p) => p.Match == MatchConfidence.NameOnly && p.LocalId.Length > 0;
+        List<InstalledPackage> stored = found.Where(Stored).ToList();
+        List<InstalledPackage> unstorable = found.Where(p => p.Match == MatchConfidence.NameOnly && p.LocalId.Length == 0).ToList();
+
+        List<string> message = [];
+        if (stored.Count > 0)
+            message.Add($"Confirmed: {string.Join(", ", stored.Select(p => $"{p.Name} ({p.LocalId})"))} {(stored.Count == 1 ? "is" : "are")} {source}/{id}. "
+                + (stored.Count == 1 ? "It can" : "They can") + " now be updated.");
+        if (unstorable.Count > 0)
+            message.Add($"Not confirmed, because they have no local id to store it for: {string.Join(", ", unstorable.Select(p => p.Name))}.");
+        if (message.Count == 0)
+            message.Add($"{found[0].Name} was already confirmed ({found[0].MatchedBy}); nothing to do.");
+
+        bool ok = stored.Count > 0 || unstorable.Count == 0;
+        return new()
+        {
+            Command = "confirm",
+            Ok = ok,
+            Items = found.Select(p => JsonPackageOut.From(Stored(p) ? p with { Match = MatchConfidence.Confirmed, MatchedBy = "user" } : p)).ToList(),
+            Message = ok ? string.Join(" ", message) : null,
+            Error = ok ? null : string.Join(" ", message),
+        };
+    }
+
+    /// <param name="refusedIsOk">update --all: ok unless something failed (refused ones are listed).
+    /// One program or install --list: ok only when everything is done or had nothing to do.</param>
+    public static JsonDocumentOut OperationsDocument(string command, IReadOnlyList<OperationResult> results, bool refusedIsOk = false) => new()
     {
         Command = command,
-        Ok = isList ? results.All(r => r.Outcome != OperationOutcome.Failed) : results.All(r => r.Succeeded),
+        Ok = refusedIsOk ? results.All(r => r.Outcome != OperationOutcome.Failed) : results.All(r => r.Succeeded),
         Operations = results.Select(JsonOperationOut.From).ToList(),
     };
 

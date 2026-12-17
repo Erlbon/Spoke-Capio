@@ -156,7 +156,7 @@ programs gave the same action and version for each; five downloads (putty, winsc
 SHA-256, size, version, licence, installer type and switches. The file names differ only in winget's locale suffix (`_en-US`)
 and in NanaZip keeping its real ending, `.msixbundle` (W11PPI's engine takes both).
 
-Built: every command above. Chocolatey's packages use `--source chocolatey`; `search` without `--source` looks in both catalogues (Chocolatey's most popular first). Installers run silently unless `--interactive` is given. The JSON of `install`, `update` and `uninstall` has an `operations` list: kind, source, id, name, outcome (`done`, `nothingToDo`, `refused`, `failed`), ok, doneBy (`pinget` or `winget`), fromVersion, toVersion, exitCode, rebootRequired, message, log. For `update --all` the exit code is 1 only when an update failed.
+Built: every command above. Chocolatey's packages use `--source chocolatey`; `search` without `--source` looks in both catalogues (Chocolatey's most popular first). Installers run silently unless `--interactive` is given. The JSON of `install`, `update` and `uninstall` has an `operations` list: kind, source, id, name, outcome (`done`, `nothingToDo`, `refused`, `failed`), ok, doneBy (`pinget` or `winget`), fromVersion, toVersion, exitCode, rebootRequired, message, log. For `update --all` the exit code is 1 only when an update failed. For `install --list` it is also 1 when a program is refused (for example because its agreements were not accepted), since the install did not happen.
 
 - `--json` writes one JSON document on stdout (versioned: `"schema": 1`). Messages go to stderr.
 - Exit codes: 0 done, 1 something failed (details in the JSON), 2 bad command line, 3 no package manager could run.

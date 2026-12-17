@@ -4,6 +4,7 @@ using System.Text.Json;
 using Capio.Cli;
 using Capio.Engine.Holds;
 using Capio.Engine.Managers;
+using Capio.Engine.Operations;
 using Capio.Engine.Packages;
 
 namespace Capio.Tests;
@@ -204,6 +205,39 @@ public class CliTests
 
         Assert.EndsWith("…", lines[2][..40]);
         Assert.Equal(lines[0].IndexOf("Id", StringComparison.Ordinal), lines[2].IndexOf("A.A", StringComparison.Ordinal));
+    }
+
+    private static OperationResult Result(OperationOutcome outcome) => new()
+    {
+        Kind = OperationKind.Install, Source = "winget", Id = "A.A", Outcome = outcome, Message = "x",
+    };
+
+    [Fact]
+    public void A_refused_install_list_is_not_ok_but_a_refused_update_all_is()
+    {
+        OperationResult[] results = [Result(OperationOutcome.Done), Result(OperationOutcome.Refused)];
+
+        Assert.False(Output.OperationsDocument("install", results).Ok);
+        Assert.True(Output.OperationsDocument("update", results, refusedIsOk: true).Ok);
+        Assert.False(Output.OperationsDocument("update", [Result(OperationOutcome.Failed)], refusedIsOk: true).Ok);
+    }
+
+    [Fact]
+    public void Confirm_reports_only_the_programs_it_could_store_and_fails_when_it_stored_none()
+    {
+        PackageKey key = new("pinget", "winget", "A.A");
+        InstalledPackage withId = new() { Key = key, Name = "A one", InstalledVersion = "1", LocalId = @"ARP\Machine\X64\One", Match = MatchConfidence.NameOnly, MatchedBy = "name" };
+        InstalledPackage noId = withId with { Name = "A two", LocalId = "" };
+
+        JsonDocumentOut mixed = Output.ConfirmDocument("winget", "A.A", [withId, noId]);
+        Assert.True(mixed.Ok);
+        Assert.Contains("A one", mixed.Message);
+        Assert.Contains("Not confirmed", mixed.Message);
+        Assert.Equal(["confirmed", "nameOnly"], mixed.Items!.Select(i => i.Match));
+
+        JsonDocumentOut none = Output.ConfirmDocument("winget", "A.A", [noId]);
+        Assert.False(none.Ok);
+        Assert.Contains("A two", none.Error);
     }
 
     [Fact]
