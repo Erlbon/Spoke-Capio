@@ -195,7 +195,7 @@ Left out: telemetry (`UniGetUI.Interface.Telemetry`, nothing of it at all), the 
 | Devolutions.Psign.Core | 0.11.0 | MIT (managed only, no further dependencies) |
 | Microsoft.Data.Sqlite, .Core | 10.0.15 | MIT |
 | SQLitePCLRaw.* | 2.1.13 | Apache-2.0; bundles SQLite (public domain). 2.1.13 is already patched for CVE-2025-6965 |
-| YamlDotNet | 17.0.1 | MIT |
+| YamlDotNet | 18.1.2 | MIT |
 
 Nothing is outside MIT, Apache-2.0 or public domain.
 
