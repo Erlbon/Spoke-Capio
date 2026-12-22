@@ -105,7 +105,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### YamlDotNet 17.0.1 (MIT)
+### YamlDotNet 18.1.2 (MIT)
 
 Source: https://github.com/aaubry/YamlDotNet. Brought in by Pinget.Core (winget manifests).
 

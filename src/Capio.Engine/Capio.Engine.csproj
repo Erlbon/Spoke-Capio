@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Devolutions.Pinget.Core" Version="0.16.0" />
+    <!-- Pinget asks for 17.0.1, which a crafted manifest can crash (GHSA-r5w3-c3gf-w53h) -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Capio.Tests" />
