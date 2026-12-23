@@ -52,6 +52,9 @@ public sealed record ActionResult
     public IReadOnlyList<string> Messages { get; init; } = [];
 }
 
+/// <summary>A manager did not start because it needs administrator rights.</summary>
+public sealed class NeedsAdministratorException(string message) : InvalidOperationException(message);
+
 /// <summary>The end of one install, update or uninstall, after Capio's after-check.</summary>
 public sealed record OperationResult
 {
@@ -76,6 +79,9 @@ public sealed record OperationResult
 
     public int? ExitCode { get; init; }
     public bool RebootRequired { get; init; }
+
+    /// <summary>A manager did not start it because it needs administrator rights (Chocolatey).</summary>
+    public bool NeedsAdministrator { get; init; }
 
     /// <summary>In plain words: why it was refused or failed, or what was done.</summary>
     public required string Message { get; init; }

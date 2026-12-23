@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.1.0</Version>
+    <Version>0.1.0.1</Version>
     <Company>Spoke-Capio</Company>
     <Product>Spoke-Capio</Product>
     <Copyright>Copyright 2026 the Spoke-Capio contributors</Copyright>

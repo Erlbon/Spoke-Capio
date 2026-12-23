@@ -1,5 +1,6 @@
 // Copyright 2026 the Spoke-Capio contributors. Licensed under the Apache License, Version 2.0.
 
+using System.Runtime.InteropServices;
 using System.Text;
 using Capio.Cli;
 using Capio.Engine;
@@ -11,6 +12,8 @@ using Capio.Engine.Packages;
 using Capio.Engine.Stick;
 
 Console.OutputEncoding = Encoding.UTF8;
+// A program an installer starts and leaves running must not hold the caller's end of this output open.
+Native.KeepOutputFromChildren();
 
 var (line, error) = CommandLine.Parse(args);
 if (line is null)
@@ -142,16 +145,21 @@ static async Task<int> HoldCommand(ProgramsEngine engine, CommandLine line, Canc
         Until = line.Until,
     };
 
-    // Warn about a typing error: a hold on an id that no installed program has does nothing (it is kept anyway,
-    // for a program installed later).
+    engine.State.SetHold(hold);
+    string message = $"{hold.Source}/{hold.Id}: {hold.Describe()}.";
+    if (line.Json)
+    {
+        Console.WriteLine(Output.ToJson(Output.HoldsDocument("hold", [hold], message)));
+        return ExitCodes.Done;
+    }
+
+    // Warn a person about a typing error: a hold on an id that no installed program has does nothing (it is kept
+    // anyway, for a program installed later).
     ScanResult<InstalledPackage> installed = await engine.ListInstalledAsync(ct);
     bool isInstalled = installed.Items.Any(p => p.Key.Source.Equals(hold.Source, StringComparison.OrdinalIgnoreCase)
                                              && p.Key.Id.Equals(hold.Id, StringComparison.OrdinalIgnoreCase));
 
-    engine.State.SetHold(hold);
-    string message = $"{hold.Source}/{hold.Id}: {hold.Describe()}."
-        + (isInstalled ? "" : " Note: no installed program has this package id.");
-    Report(line, Output.HoldsDocument("hold", [hold], message), message);
+    Console.WriteLine(message + (isInstalled ? "" : " Note: no installed program has this package id."));
     return ExitCodes.Done;
 }
 
@@ -276,6 +284,23 @@ static void Report(CommandLine line, JsonDocumentOut document, string message)
         Console.WriteLine(Output.ToJson(document));
     else
         Console.WriteLine(message);
+}
+
+internal static class Native
+{
+    private const uint HandleFlagInherit = 1;
+
+    public static void KeepOutputFromChildren()
+    {
+        foreach (int output in new[] { -11, -12 })   // STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+            SetHandleInformation(GetStdHandle(output), HandleFlagInherit, 0);
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern nint GetStdHandle(int which);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetHandleInformation(nint handle, uint mask, uint flags);
 }
 
 internal static class ExitCodes

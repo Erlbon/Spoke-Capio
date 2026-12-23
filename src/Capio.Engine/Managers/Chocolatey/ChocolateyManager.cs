@@ -157,7 +157,7 @@ public sealed partial class ChocolateyManager : IPackageManager, IPackageInstall
         // Throwing = not started, so the engine reports it (and may try another route).
         string choco = _locate() ?? throw new InvalidOperationException("choco.exe was not found on this PC.");
         if (!_isElevated())
-            throw new InvalidOperationException("Chocolatey needs administrator rights: run capio from an elevated prompt.");
+            throw new NeedsAdministratorException("Chocolatey needs administrator rights: run capio from an elevated prompt.");
         cancellationToken.ThrowIfCancellationRequested();
         try
         {

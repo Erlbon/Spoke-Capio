@@ -160,6 +160,21 @@ public class CliTests
     }
 
     [Fact]
+    public void List_json_names_the_programs_another_manager_installed()
+    {
+        var result = new ScanResult<InstalledPackage>([], [])
+        {
+            Hidden = [new HiddenProgram(new PackageKey("pinget", "winget", "VideoLAN.VLC"), @"ARP\Machine\X64\VLC", new PackageKey("chocolatey", "chocolatey", "vlc"))],
+        };
+
+        using var json = JsonDocument.Parse(Output.ToJson(Output.ListDocument(result)));
+        var h = Assert.Single(json.RootElement.GetProperty("hidden").EnumerateArray());
+
+        Assert.Equal(("winget", "VideoLAN.VLC"), (h.GetProperty("source").GetString(), h.GetProperty("id").GetString()));
+        Assert.Equal(("chocolatey", "vlc"), (h.GetProperty("claimedBySource").GetString(), h.GetProperty("claimedById").GetString()));
+    }
+
+    [Fact]
     public void A_held_update_carries_its_hold_in_json()
     {
         var hold = new Hold { Source = "winget", Id = "Greenshot.Greenshot", Kind = HoldKind.SkipVersion, Version = "1.3.328", Added = new DateOnly(2026, 12, 10) };

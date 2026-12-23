@@ -4,7 +4,7 @@ The programs engine for [Roda](https://github.com/Erlbon/Roda) and W11PPI: it in
 
 - **Pinget first** (Devolutions.Pinget.Core, in the same process), then the system's **winget**, then **Chocolatey**.
 - Programs are matched and updated by **package id + source**, never by their name.
-- `Capio.Engine` is a .NET 10 library for Roda. `capio.exe` is a self-contained command line with JSON output for W11PPI. It also works from Windows PowerShell 5.1.
+- `capio.exe` is a self-contained command line with JSON output, for Roda and W11PPI. It also works from Windows PowerShell 5.1. `Capio.Engine` is the .NET 10 library behind it.
 
 The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -38,7 +38,7 @@ dotnet test Spoke-Capio.slnx -c Release
 A self-contained single `capio.exe` (about 78 MB, no .NET install needed):
 
 ```powershell
-dotnet publish src\Capio.Cli\Capio.Cli.csproj -c Release -o publish
+dotnet publish src\Capio.Cli\Capio.Cli.csproj -c Release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ```
 
 The tests make no network calls, except `LiveTests`, which runs only with `CAPIO_LIVE_TESTS=1` and lists this PC's real updates.
@@ -53,6 +53,25 @@ $updates.items | Select-Object name, id, installedVersion, availableVersion
 ```
 
 Exit codes: 0 done, 1 failed, 2 bad command line, 3 no package manager could run.
+
+## For Roda
+
+Roda starts `capio.exe` once for each thing it asks, always with `--json`, and loads none of Capio's code. Fields are only
+added, never renamed or removed; a field without a value is left out.
+
+| Command | Answer |
+|---|---|
+| `updates --include-held` | `items` (`source`, `id`, `name`, `installedVersion`, `availableVersion`, `localId`, `match`: `confirmed`, `nameOnly` or `unchecked`, and `hold` with its `text`), `warnings` |
+| `list` | `items`, `hidden` (programs another manager installed: `source`, `id`, `claimedBySource`, `claimedById`), `warnings` |
+| `install`, `update`, `uninstall` | one entry in `operations` (`kind`, `source`, `id`, `name`, `outcome`: `done`, `nothingToDo`, `refused` or `failed`, `rebootRequired`, `needsAdministrator`, `message`, `log`) |
+| `hold`, `unhold`, `confirm` | `error` when it did not work. With `--json`, `hold` does not look whether the program is installed, so it answers at once |
+
+`error` alone means the command did not work. Chocolatey's packages need administrator rights: `needsAdministrator` says so,
+and Roda then runs the copy of `capio.exe` that came with its own release, from a folder only administrators can change. The
+single-file `capio.exe` in Capio's releases unpacks its libraries in the user's temporary folder, so Roda never gives that
+one administrator rights.
+
+`pack.ps1` makes the release files Roda's Spokes page reads. `part.json` says which Roda they fit.
 
 ## Licence
 
