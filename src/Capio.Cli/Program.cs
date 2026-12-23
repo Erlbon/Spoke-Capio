@@ -30,7 +30,7 @@ switch (line.Command)
         Console.WriteLine(CommandLine.Usage);
         return ExitCodes.Done;
     case CapioCommand.Version:
-        Console.WriteLine($"capio {typeof(ProgramsEngine).Assembly.GetName().Version?.ToString(3)}");
+        Console.WriteLine($"capio {typeof(ProgramsEngine).Assembly.GetName().Version}");
         return ExitCodes.Done;
 }
 
