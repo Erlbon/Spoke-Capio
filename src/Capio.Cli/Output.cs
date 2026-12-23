@@ -13,7 +13,7 @@ namespace Capio.Cli;
 /// <summary>
 /// One JSON document per run (W11PPI reads it with ConvertFrom-Json). "schema" changes only when a field is removed
 /// or changes meaning; new fields may be added within a schema. Only the lists that belong to the command are written:
-/// "items" (updates, list, confirm), "results" (search), "holds" (hold, unhold, holds), "operations" (install,
+/// "items" (updates, list, confirm), "hidden" (list), "results" (search), "holds" (hold, unhold, holds), "operations" (install,
 /// update, uninstall).
 /// </summary>
 internal sealed record JsonDocumentOut
@@ -22,6 +22,9 @@ internal sealed record JsonDocumentOut
     public required string Command { get; init; }
     public required bool Ok { get; init; }
     public IReadOnlyList<JsonPackageOut>? Items { get; init; }
+
+    /// <summary>list: programs left out of "items" because another manager installed them.</summary>
+    public IReadOnlyList<JsonHiddenOut>? Hidden { get; init; }
     public IReadOnlyList<JsonCatalogOut>? Results { get; init; }
     public IReadOnlyList<JsonHoldOut>? Holds { get; init; }
     public IReadOnlyList<JsonOperationOut>? Operations { get; init; }
@@ -91,6 +94,26 @@ internal sealed record JsonPackageOut
     };
 }
 
+internal sealed record JsonHiddenOut
+{
+    public required string Source { get; init; }
+    public required string Id { get; init; }
+    public required string LocalId { get; init; }
+
+    /// <summary>The package that installed it.</summary>
+    public required string ClaimedBySource { get; init; }
+    public required string ClaimedById { get; init; }
+
+    public static JsonHiddenOut From(HiddenProgram h) => new()
+    {
+        Source = h.Key.Source,
+        Id = h.Key.Id,
+        LocalId = h.LocalId,
+        ClaimedBySource = h.ClaimedBy.Source,
+        ClaimedById = h.ClaimedBy.Id,
+    };
+}
+
 internal sealed record JsonCatalogOut
 {
     public required string Manager { get; init; }
@@ -151,6 +174,7 @@ internal sealed record JsonOperationOut
     public string? ToVersion { get; init; }
     public int? ExitCode { get; init; }
     public bool RebootRequired { get; init; }
+    public bool NeedsAdministrator { get; init; }
     public required string Message { get; init; }
     public IReadOnlyList<string> Log { get; init; } = [];
 
@@ -167,6 +191,7 @@ internal sealed record JsonOperationOut
         ToVersion = r.ToVersion,
         ExitCode = r.ExitCode,
         RebootRequired = r.RebootRequired,
+        NeedsAdministrator = r.NeedsAdministrator,
         Message = r.Message,
         Log = r.Log,
     };
@@ -197,6 +222,7 @@ internal static class Output
         Command = "list",
         Ok = result.FailedManagers.Count == 0,
         Items = result.Items.Select(p => JsonPackageOut.From(p)).ToList(),
+        Hidden = result.Hidden.Select(JsonHiddenOut.From).ToList(),
         Warnings = result.Warnings,
     };
 

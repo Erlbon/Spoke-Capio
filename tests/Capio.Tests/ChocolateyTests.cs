@@ -174,9 +174,13 @@ public sealed class ChocolateyTests : IDisposable
         var runner = new Runner(_ => (0, ""));
         var choco = new ChocolateyManager(runner, () => @"C:\choco.exe", () => false, null);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => choco.InstallAsync("chocolatey", "firefox", null, new ActionOptions()));
-        Assert.Contains("administrator", ex.Message);
+        await Assert.ThrowsAsync<NeedsAdministratorException>(() => choco.InstallAsync("chocolatey", "firefox", null, new ActionOptions()));
         Assert.Empty(runner.Runs);
+
+        var engine = new ProgramsEngine([], new StateStore(_dir), installers: [choco]);
+        var result = await engine.InstallAsync(new ProgramEntry { Choco = "firefox" });
+        using var json = System.Text.Json.JsonDocument.Parse(Capio.Cli.Output.ToJson(Capio.Cli.Output.OperationsDocument("install", [result])));
+        Assert.True(json.RootElement.GetProperty("operations")[0].GetProperty("needsAdministrator").GetBoolean());
     }
 
     [Fact]

@@ -10,8 +10,8 @@ Decided with Erlend on 10 Dec 2026: the name, the location, the licence, and the
 
 | Part | What | Used by |
 |---|---|---|
-| `src/Capio.Engine` | .NET 10 class library: the engine | Roda, by project or package reference |
-| `src/Capio.Cli` | `capio.exe`, a small command line over the engine. Self-contained (carries its own .NET 10 runtime), so it runs on a fresh Windows 11 PC that has only Windows PowerShell 5.1 | W11PPI; Roda too if it prefers a separate process |
+| `src/Capio.Engine` | .NET 10 class library: the engine | `capio.exe` |
+| `src/Capio.Cli` | `capio.exe`, a small command line over the engine. Self-contained (carries its own .NET 10 runtime), so it runs on a fresh Windows 11 PC that has only Windows PowerShell 5.1 | W11PPI, and Roda since 23 Dec 2026 (README, "For Roda") |
 | `tests/Capio.Tests` | xUnit tests (the same test stack as Roda) | |
 
 Why not a PowerShell module: Windows PowerShell 5.1 runs on .NET Framework 4.8 and cannot load a .NET 10 library. A PowerShell 7 module can come later.
@@ -165,9 +165,9 @@ Built: every command above. Chocolatey's packages use `--source chocolatey`; `se
 
 ## 8. Roda: showing waiting updates
 
-Roda's code is not changed in this Spoke. How Roda would use it, to be settled in Roda's roadmap:
+Roda's code is not changed in this Spoke:
 
-- Roda checks for updates through the library in the background, for example once at sign-in and then every few hours. When and how often is Roda's decision.
+- Roda checks for updates through `capio.exe` in the background, for example once at sign-in and then every few hours. When and how often is Roda's decision.
 - Waiting updates show in the **action centre** as one entry ("5 programs have updates"), with a list: name, installed → new version, and a "check" mark for name-only matches. Update one, update all, hold.
 - Whether updates are applied by themselves (only confirmed matches, never held programs) is Roda's setting. Capio supports both.
 
@@ -264,5 +264,5 @@ Planned, not scheduled:
 
 ## Open questions (to be settled later, not now)
 
-- Where `capio.exe` is shipped: inside Roda's install, in W11PPI's kit, or both. It is self-contained, 78 MB as a single file (measured 10 Dec 2026) unless it is trimmed.
+- Where `capio.exe` is shipped besides Roda's install: in W11PPI's kit or not. It is self-contained, 78 MB as a single file (measured 10 Dec 2026) unless it is trimmed.
 - Whether Roda's recommended list lives in Roda's repository or in this one as a shared default.

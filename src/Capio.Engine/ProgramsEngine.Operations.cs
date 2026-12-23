@@ -285,11 +285,12 @@ public sealed partial class ProgramsEngine
 
     // ── The fallback chain ──
 
-    private sealed record Chain(ActionResult? Result, string? DoneBy, List<string> Log);
+    private sealed record Chain(ActionResult? Result, string? DoneBy, List<string> Log, bool NeedsAdministrator = false);
 
     private async Task<Chain> RunChainAsync(string source, Func<IPackageInstaller, Task<ActionResult>> action, CancellationToken cancellationToken)
     {
         List<string> log = [];
+        bool needsAdministrator = false;
         foreach (IPackageInstaller installer in _installers.Where(i => i.Handles(source)))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -307,11 +308,12 @@ public sealed partial class ProgramsEngine
             catch (Exception ex)
             {
                 log.Add($"{installer.Name}: could not start ({ex.Message})");
+                needsAdministrator |= ex is NeedsAdministratorException;
             }
         }
         if (log.Count == 0)
             log.Add($"No package manager handles the source \"{source}\".");
-        return new Chain(null, null, log);
+        return new Chain(null, null, log, needsAdministrator);
     }
 
     private static string Describe(ActionResult r) =>
@@ -327,6 +329,7 @@ public sealed partial class ProgramsEngine
             return new OperationResult
             {
                 Kind = kind, Source = source, Id = id, Outcome = OperationOutcome.Failed, Log = chain.Log,
+                NeedsAdministrator = chain.NeedsAdministrator,
                 Message = "No package manager could start it: " + string.Join("; ", chain.Log),
             };
         if (r.NeedsAgreement)
