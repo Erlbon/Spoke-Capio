@@ -62,17 +62,17 @@ internal sealed record CommandLine(CapioCommand Command)
         capio - Spoke-Capio: install programs and keep them up to date.
 
         Usage:
-          capio updates [--include-held]                  programs with updates waiting
+          capio updates [--include-held]                  programs that have an update
           capio list                                      installed programs the catalogues know
           capio search  <words> [--source <s>] [--count <n>]
           capio hold    <id> [--source <s>] [--skip <version> | --until <yyyy-mm-dd>]
           capio unhold  <id> [--source <s>]
-          capio holds                                     programs held back
-          capio confirm <id> [--source <s>]               a name-only match is right: allow updating it
+          capio holds                                     programs that are held back
+          capio confirm <id> [--source <s>]               say that a match by name is right
           capio install   <id> [--source <s>] [--version <v>] [--choco <id>] [--accept-agreements] [--interactive]
           capio install   --list <file.tsv> [--accept-agreements] [--interactive]
           capio update    <id> [--source <s>] | --all      [--accept-agreements] [--interactive]
-          capio uninstall <id> [--source <s>] [--interactive]
+          capio uninstall <id> [--source <s>] [--interactive]      starts at once, without a question
           capio download --w11ppi <Deploy folder> [--chosen <config.chosen.json> | --id <a,b> | --all]
                          [--plan] [--no-update] [--force]
           capio --version | --help
@@ -81,22 +81,29 @@ internal sealed record CommandLine(CapioCommand Command)
         and --verbose (the package managers' diagnostic messages on stderr).
         --source is "winget" unless given. Programs are named by package id, never by name.
 
-        A "check" in the Match column means only the name links the installed program to that package:
-        it is not updated until you run "capio confirm".
+        WARNING: Capio asks no question before it installs, updates or uninstalls. Uninstallers run silently
+        unless you add --interactive. Check the package id first with "capio list".
 
-        install, update and uninstall try Pinget first and the system's winget when Pinget cannot start the
-        installer, and for install Chocolatey's package (--choco, or the list's choco column) when neither can;
-        programs Chocolatey installed are updated and uninstalled with --source chocolatey; afterwards Capio lists the programs again to check the result. Held programs and programs
-        marked "check" are not updated. Installers run silently unless --interactive is given.
+        A "check" in the Match column means that only the name links the installed program to that package.
+        Capio does not update or uninstall it until you run "capio confirm <id>".
 
-        download saves the installers of W11PPI's programs into <Deploy folder>\Installers and keeps its
-        manifest.json, as W11PPI's Tools\Save-Installers.ps1 does, through Pinget (no winget needed). By default
-        the open-source programs of W11PPI's catalogue; --chosen, --id or --all choose others. Each installer is
-        checked against the SHA-256 in its package's manifest before it replaces anything. --plan only shows what
-        would happen; --no-update keeps saved programs as they are; --force downloads everything again.
+        Capio does not update a program that is held back. "capio hold" keeps a program back until you run
+        "capio unhold". --skip keeps back one version only, and --until keeps the program back until that date.
+
+        install, update and uninstall use Pinget first. If Pinget cannot start the installer, they use the
+        system's winget. If that cannot start it, install uses Chocolatey's package (--choco, or the choco
+        column of the list). To update or uninstall a program that Chocolatey installed, add
+        --source chocolatey and run capio as administrator. Capio then lists the programs again to check the result.
+
+        download saves the installers of W11PPI's programs in <Deploy folder>\Installers and keeps its
+        manifest.json up to date, as W11PPI's Tools\Save-Installers.ps1 does. It uses Pinget and needs no winget.
+        It saves the open-source programs of W11PPI's catalogue, unless --chosen, --id or --all chooses others.
+        Capio checks each installer against the SHA-256 in its package's manifest before it replaces a file.
+        --plan only shows what the command does. --no-update does not change saved programs. --force downloads
+        everything again.
 
         Exit codes: 0 done, 1 failed, 2 bad command line, 3 no package manager could run.
-        For update --all: 1 only when an update failed; refused ones ("check") are listed, held ones are left out.
+        For update --all: 1 only when an update failed. Programs marked "check" are listed as refused.
         For install --list: 1 also when a program is refused (for example its agreements were not accepted).
         """;
 
@@ -240,12 +247,12 @@ internal sealed record CommandLine(CapioCommand Command)
                             break;
                         case "--until":
                             if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
-                                return (null, $"--until wants a date as yyyy-mm-dd: {value}");
+                                return (null, $"--until needs a date as yyyy-mm-dd, not {value}");
                             until = date;
                             break;
                         case "--count":
                             if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < 1)
-                                return (null, $"--count wants a whole number above 0: {value}");
+                                return (null, $"--count needs a whole number above 0, not {value}");
                             count = n;
                             break;
                     }

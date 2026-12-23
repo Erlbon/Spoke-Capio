@@ -209,6 +209,9 @@ internal static class Output
     public static string ToJson(JsonDocumentOut document) =>
         JsonSerializer.Serialize(document, CapioJsonContext.Default.JsonDocumentOut);
 
+    /// <summary>"1 program", "4 programs".</summary>
+    public static string Count(int n, string noun) => $"{n} {noun}" + (n == 1 ? "" : "s");
+
     public static JsonDocumentOut UpdatesDocument(ScanResult<PackageUpdate> result) => new()
     {
         Command = "updates",
@@ -257,9 +260,9 @@ internal static class Output
             message.Add($"Confirmed: {string.Join(", ", stored.Select(p => $"{p.Name} ({p.LocalId})"))} {(stored.Count == 1 ? "is" : "are")} {source}/{id}. "
                 + (stored.Count == 1 ? "It can" : "They can") + " now be updated.");
         if (unstorable.Count > 0)
-            message.Add($"Not confirmed, because they have no local id to store it for: {string.Join(", ", unstorable.Select(p => p.Name))}.");
+            message.Add($"Not confirmed, because Capio found no id for the installed program: {string.Join(", ", unstorable.Select(p => p.Name))}.");
         if (message.Count == 0)
-            message.Add($"{found[0].Name} was already confirmed ({found[0].MatchedBy}); nothing to do.");
+            message.Add($"{found[0].Name} was already confirmed ({found[0].MatchedBy}). There is nothing to do.");
 
         bool ok = stored.Count > 0 || unstorable.Count == 0;
         return new()
@@ -304,7 +307,7 @@ internal static class Output
 
     public static string UpdatesTable(IReadOnlyList<JsonPackageOut> items, bool withHolds) =>
         Table(
-            withHolds ? ["Name", "Id", "Installed", "Available", "Match", "Held"] : ["Name", "Id", "Installed", "Available", "Match"],
+            withHolds ? ["Name", "Id", "Installed", "Available", "Match", "Held back"] : ["Name", "Id", "Installed", "Available", "Match"],
             items.Select(i => withHolds
                 ? new[] { i.Name, i.Id, i.InstalledVersion, i.AvailableVersion ?? "", MatchMark(i.Match), i.Hold?.Text ?? "" }
                 : new[] { i.Name, i.Id, i.InstalledVersion, i.AvailableVersion ?? "", MatchMark(i.Match) }));
@@ -318,7 +321,7 @@ internal static class Output
             results.Select(r => new[] { r.Name, r.Id, r.Version ?? "", r.Source }));
 
     public static string HoldsTable(IReadOnlyList<JsonHoldOut> holds) =>
-        Table(["Id", "Source", "Hold", "Since"],
+        Table(["Id", "Source", "Held back", "Since"],
             holds.Select(h => new[] { h.Id, h.Source, h.Text, h.Added }));
 
     /// <summary>A plain table for people. The first column is cut at 40 characters, the others at 50.</summary>

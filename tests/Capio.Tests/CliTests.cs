@@ -110,10 +110,10 @@ public class CliTests
     [InlineData(new[] { "hold", "A.A", "B.B" }, "hold needs one package id (for example Mozilla.Firefox).")]
     [InlineData(new[] { "hold", "A.A", "--skip" }, "--skip needs a value.")]
     [InlineData(new[] { "hold", "A.A", "--skip", "--json" }, "--skip needs a value.")]
-    [InlineData(new[] { "hold", "A.A", "--until", "31.01.2027" }, "--until wants a date as yyyy-mm-dd: 31.01.2027")]
+    [InlineData(new[] { "hold", "A.A", "--until", "31.01.2027" }, "--until needs a date as yyyy-mm-dd, not 31.01.2027")]
     [InlineData(new[] { "hold", "A.A", "--skip", "1", "--until", "2027-01-01" }, "Give --skip or --until, not both.")]
     [InlineData(new[] { "search" }, "search needs words to look for.")]
-    [InlineData(new[] { "search", "x", "--count", "0" }, "--count wants a whole number above 0: 0")]
+    [InlineData(new[] { "search", "x", "--count", "0" }, "--count needs a whole number above 0, not 0")]
     [InlineData(new[] { "confirm" }, "confirm needs one package id (for example Mozilla.Firefox).")]
     public void Bad_command_lines_give_an_error(string[] args, string message)
     {
@@ -185,7 +185,7 @@ public class CliTests
 
         Assert.Equal("skipVersion", h.GetProperty("kind").GetString());
         Assert.Equal("1.3.328", h.GetProperty("version").GetString());
-        Assert.Equal("skipping 1.3.328", h.GetProperty("text").GetString());
+        Assert.Equal("held back for version 1.3.328 only", h.GetProperty("text").GetString());
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class CliTests
             var h = json.RootElement.GetProperty("holds")[0];
             Assert.Equal("until", h.GetProperty("kind").GetString());
             Assert.Equal("2027-01-31", h.GetProperty("until").GetString());
-            Assert.Equal("paused until 2027-01-31", h.GetProperty("text").GetString());
+            Assert.Equal("held back until 2027-01-31", h.GetProperty("text").GetString());
         }
     }
 }

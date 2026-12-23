@@ -142,7 +142,7 @@ public sealed class OperationsTests : IDisposable
         var r = await engine.UpdateAsync("winget", "Vendor.App");
 
         Assert.Equal(OperationOutcome.Failed, r.Outcome);
-        Assert.Contains("may have been uninstalled", r.Message);
+        Assert.Contains("Possibly the update uninstalled it", r.Message);
     }
 
     [Fact]
@@ -237,9 +237,9 @@ public sealed class OperationsTests : IDisposable
         var jellyfin = await engine.UpdateAsync("winget", "Jellyfin.Server");
 
         Assert.Equal(OperationOutcome.Refused, docker.Outcome);
-        Assert.Contains("by its name only", docker.Message);
+        Assert.Contains("Only the name links", docker.Message);
         Assert.Equal(OperationOutcome.Refused, jellyfin.Outcome);
-        Assert.Contains("held", jellyfin.Message);
+        Assert.Contains("held back", jellyfin.Message);
         Assert.Empty(pinget.Calls);
     }
 

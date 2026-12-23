@@ -54,7 +54,7 @@ public sealed partial class ProgramsEngine
             return Result(OperationOutcome.NothingToDo,
                 $"{present.Name} is already installed ({present.InstalledVersion}"
                 + (present.Key.Source.Equals(source, StringComparison.OrdinalIgnoreCase) ? "" : $", as {present.Key.Source}/{present.Key.Id}")
-                + "); use update for a newer version.") with
+                + "). To get a newer version, update it.") with
             {
                 Source = present.Key.Source,
                 Id = present.Key.Id,
@@ -67,8 +67,8 @@ public sealed partial class ProgramsEngine
             && before.Hidden.FirstOrDefault(h => Is(h.Key, entry.Source, entry.Id)) is { } hidden)
         {
             return Result(OperationOutcome.NothingToDo,
-                $"{entry.Source}/{entry.Id} is already installed, through {hidden.ClaimedBy.Source} as {hidden.ClaimedBy.Id}; "
-                + $"update it as {hidden.ClaimedBy.Source}/{hidden.ClaimedBy.Id}.");
+                $"{entry.Source}/{entry.Id} is already installed, through {hidden.ClaimedBy.Source} as {hidden.ClaimedBy.Id}. "
+                + $"Update it as {hidden.ClaimedBy.Source}/{hidden.ClaimedBy.Id}.");
         }
 
         List<string> log = [];
@@ -116,7 +116,7 @@ public sealed partial class ProgramsEngine
                 ToVersion = installed.InstalledVersion,
             }
             : Finished(chain, OperationKind.Install, source, id, OperationOutcome.Done,
-                $"The installer reported success, but {source}/{id} is not in the list of installed programs yet; it could not be checked.") with
+                $"The installer reported success, but {source}/{id} is not in the list of installed programs yet. The result could not be checked.") with
             {
                 Name = name,
             };
@@ -173,11 +173,11 @@ public sealed partial class ProgramsEngine
         string source = before.Key.Source, id = before.Key.Id;
 
         if (update.HeldBy is { } hold)
-            return Refused(OperationKind.Update, source, id, $"{before.Name} is held ({hold.Describe()}); unhold it first.") with { Name = before.Name };
+            return Refused(OperationKind.Update, source, id, $"{before.Name} is {hold.Describe()}. Unhold it first.") with { Name = before.Name };
         if (before.Match == MatchConfidence.NameOnly)
         {
             return Refused(OperationKind.Update, source, id,
-                $"{before.Name} is linked to {source}/{id} by its name only; run confirm if that is right.") with { Name = before.Name };
+                $"Only the name links {before.Name} to {source}/{id}. Confirm the match first.") with { Name = before.Name };
         }
 
         Chain chain = await RunChainAsync(source, i => i.UpdateAsync(before, options, cancellationToken), cancellationToken)
@@ -205,7 +205,7 @@ public sealed partial class ProgramsEngine
         if (after.FirstOrDefault(p => SameLocalId(p, before) && !Is(p.Key, source, id)) is { } other)
         {
             return (OperationOutcome.Failed,
-                $"After the update, {before.LocalId} belongs to {other.Key.Source}/{other.Key.Id} ({other.Name}), not to {source}/{id}. Check the program by hand.",
+                $"After the update, {before.LocalId} belongs to {other.Key.Source}/{other.Key.Id} ({other.Name}), not to {source}/{id}. Look for the program in Windows Settings.",
                 null);
         }
 
@@ -213,7 +213,7 @@ public sealed partial class ProgramsEngine
         if (same.Count == 0)
         {
             return (OperationOutcome.Failed,
-                $"After the update, no installed program has the package {source}/{id}: it may have been uninstalled. Check by hand.",
+                $"After the update, no installed program has the package {source}/{id}. Possibly the update uninstalled it. Look for the program in Windows Settings.",
                 null);
         }
 
@@ -225,8 +225,8 @@ public sealed partial class ProgramsEngine
             return (OperationOutcome.Done, $"Updated {before.Name} from {before.InstalledVersion} to {changed.InstalledVersion}.", changed.InstalledVersion);
 
         return rebootRequired
-            ? (OperationOutcome.Done, $"Updated {before.Name}; restart Windows to finish (it still reports {before.InstalledVersion}).", before.InstalledVersion)
-            : (OperationOutcome.Failed, $"The update ran, but {before.Name} still reports {before.InstalledVersion}.", before.InstalledVersion);
+            ? (OperationOutcome.Done, $"Updated {before.Name}. Restart Windows to finish. Until then it is still version {before.InstalledVersion}.", before.InstalledVersion)
+            : (OperationOutcome.Failed, $"The update ran, but {before.Name} is still version {before.InstalledVersion}.", before.InstalledVersion);
     }
 
     // ── Uninstall ──
@@ -244,14 +244,14 @@ public sealed partial class ProgramsEngine
         if (copies.Count > 1)
         {
             return Refused(OperationKind.Uninstall, source, id,
-                $"{copies.Count} installed programs have the package {source}/{id} ({string.Join(", ", copies.Select(c => $"{c.Name} {c.InstalledVersion}"))}); uninstall the one you mean in Windows Settings.");
+                $"{copies.Count} installed programs have the package {source}/{id} ({string.Join(", ", copies.Select(c => $"{c.Name} {c.InstalledVersion}"))}). Uninstall the correct one in Windows Settings.");
         }
 
         InstalledPackage before = copies[0];
         if (before.Match == MatchConfidence.NameOnly)
         {
             return Refused(OperationKind.Uninstall, source, id,
-                $"{before.Name} is linked to {source}/{id} by its name only; run confirm if that is right.") with { Name = before.Name };
+                $"Only the name links {before.Name} to {source}/{id}. Confirm the match first.") with { Name = before.Name };
         }
 
         Chain chain = await RunChainAsync(source, i => i.UninstallAsync(before, options, cancellationToken), cancellationToken)
@@ -264,7 +264,7 @@ public sealed partial class ProgramsEngine
         (OperationOutcome outcome, string message) = (stillThere, chain.Result!.RebootRequired) switch
         {
             (false, _) => (OperationOutcome.Done, $"Uninstalled {before.Name} {before.InstalledVersion}."),
-            (true, true) => (OperationOutcome.Done, $"Uninstalled {before.Name}; restart Windows to finish."),
+            (true, true) => (OperationOutcome.Done, $"Uninstalled {before.Name}. Restart Windows to finish."),
             (true, false) => (OperationOutcome.Failed, $"The uninstaller ran, but {before.Name} ({before.LocalId}) is still installed."),
         };
         return Finished(chain, OperationKind.Uninstall, source, id, outcome, message) with
@@ -279,7 +279,7 @@ public sealed partial class ProgramsEngine
     {
         ScanResult<InstalledPackage> installed = await ListInstalledAsync(cancellationToken).ConfigureAwait(false);
         return installed.Hidden.FirstOrDefault(h => Is(h.Key, source, id)) is { } hidden
-            ? $"{source}/{id} was installed through {hidden.ClaimedBy.Source}; use {hidden.ClaimedBy.Source}/{hidden.ClaimedBy.Id} (--source {hidden.ClaimedBy.Source})."
+            ? $"{source}/{id} was installed through {hidden.ClaimedBy.Source}. Use {hidden.ClaimedBy.Source}/{hidden.ClaimedBy.Id} (--source {hidden.ClaimedBy.Source})."
             : $"No installed program has the package {source}/{id}.";
     }
 
@@ -317,7 +317,7 @@ public sealed partial class ProgramsEngine
     }
 
     private static string Describe(ActionResult r) =>
-        r.NeedsAgreement ? "the package's agreements must be accepted"
+        r.NeedsAgreement ? "the package has licence agreements that you must accept"
         : r.NoOp ? "nothing to do"
         : r.Success ? $"done (exit code {r.ExitCode ?? 0})" + (r.RebootRequired ? ", restart needed" : "")
         : $"failed (exit code {r.ExitCode})";
@@ -334,7 +334,7 @@ public sealed partial class ProgramsEngine
             };
         if (r.NeedsAgreement)
             return Finished(chain, kind, source, id, OperationOutcome.Refused,
-                "The package has licence agreements; run again accepting them (--accept-agreements).");
+                "The package has licence agreements that you must accept. On the command line, add --accept-agreements.");
         if (r.NoOp)
             return Finished(chain, kind, source, id, OperationOutcome.NothingToDo, "Nothing to do: " + (r.Messages.FirstOrDefault() ?? "already in place."));
         if (!r.Success)

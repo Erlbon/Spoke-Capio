@@ -50,9 +50,9 @@ public sealed record Hold
     /// <summary>Plain words for the hold, for lists.</summary>
     public string Describe() => Kind switch
     {
-        HoldKind.Always => "held",
-        HoldKind.SkipVersion => $"skipping {Version}",
-        HoldKind.Until => $"paused until {Until:yyyy-MM-dd}",
+        HoldKind.Always => "held back",
+        HoldKind.SkipVersion => $"held back for version {Version} only",
+        HoldKind.Until => $"held back until {Until:yyyy-MM-dd}",
         _ => Kind.ToString(),
     };
 }
