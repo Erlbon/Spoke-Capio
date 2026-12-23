@@ -53,9 +53,11 @@ public sealed class ProcessTimedOutException(string program, TimeSpan limit)
     public TimeSpan Limit { get; } = limit;
 
     private static string Describe(TimeSpan limit) =>
-        limit.TotalHours >= 1 && limit.TotalMinutes % 60 == 0 ? $"{limit.TotalHours:0} hour(s)"
-        : limit.TotalMinutes >= 1 ? $"{limit.TotalMinutes:0} minute(s)"
-        : $"{limit.TotalSeconds:0} second(s)";
+        limit.TotalHours >= 1 && limit.TotalMinutes % 60 == 0 ? Count(limit.TotalHours, "hour")
+        : limit.TotalMinutes >= 1 ? Count(limit.TotalMinutes, "minute")
+        : Count(limit.TotalSeconds, "second");
+
+    private static string Count(double n, string unit) => $"{n:0} {unit}" + (Math.Round(n) == 1 ? "" : "s");
 
     /// <summary>What a manager reports for an install, update or uninstall that was stopped: started (something may
     /// have changed; the engine's after-check looks), and failed.</summary>

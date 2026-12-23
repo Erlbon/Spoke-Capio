@@ -145,9 +145,9 @@ public sealed class StickFiller
                 StickAction.Unsupported => $"{latest!.Shown}: nothing to run silently",
                 StickAction.Prohibited => $"{wid}'s manifest forbids downloading its installer",
                 StickAction.Current => $"version {latest!.Version} is current",
-                StickAction.Kept => $"saved {entry!.Value.Version}, the catalogue has {latest!.Version}; left as it is (--no-update)",
+                StickAction.Kept => $"saved {entry!.Value.Version}, the catalogue has {latest!.Version}; not changed (--no-update)",
                 StickAction.Update => $"saved {entry!.Value.Version} -> {latest!.Version}",
-                StickAction.Repair => $"the saved file is missing or changed; fetching {latest!.Version} again",
+                StickAction.Repair => $"the saved file is missing or changed: download {latest!.Version} again",
                 _ => $"{latest!.Version} ({latest.Shown})",
             };
             if (!StickAction.Downloads(action) || options.Plan)

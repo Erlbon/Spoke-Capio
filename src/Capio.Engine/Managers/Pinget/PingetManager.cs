@@ -64,7 +64,7 @@ public sealed class PingetManager : IPackageManager, IPackageInstaller, IDisposa
                 .ToList();
             List<string> warnings = Clean(response.Warnings);
             if (response.Truncated)
-                warnings.Add("More packages match; showing the first ones.");
+                warnings.Add("More packages match. Only the first ones show here.");
             return new ScanResult<CatalogPackage>(items, warnings);
         }, cancellationToken);
     }
@@ -147,7 +147,7 @@ public sealed class PingetManager : IPackageManager, IPackageInstaller, IDisposa
     {
         List<string> warnings = Clean(response.Warnings);
         if (response.Truncated)
-            warnings.Add("Pinget cut the list short.");
+            warnings.Add("The list is not complete: Pinget did not return every program.");
         return new ScanResult<T>(items, warnings);
     }
 

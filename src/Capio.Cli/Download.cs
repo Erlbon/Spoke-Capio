@@ -51,7 +51,7 @@ internal static class Download
         }
 
         if (!line.Json)
-            stdout.WriteLine($"{selected.Count} program(s) selected ({mode}). Through Pinget, source winget.{(line.Plan ? "   PLAN ONLY: nothing is downloaded or changed" : "")}");
+            stdout.WriteLine($"{Output.Count(selected.Count, "program")} selected ({mode}). Through Pinget, source winget.{(line.Plan ? "   PLAN ONLY: nothing is downloaded or changed" : "")}");
 
         StickFiller filler = new(source);
         IReadOnlyList<StickItem> items;
@@ -77,7 +77,7 @@ internal static class Download
         }
 
         List<StickItem> failed = items.Where(i => i.Error is not null).ToList();
-        string? unknownError = unknown.Count > 0 ? "Not programs of the catalogue: " + string.Join(", ", unknown) : null;
+        string? unknownError = unknown.Count > 0 ? "Not in the catalogue: " + string.Join(", ", unknown) : null;
         bool ok = failed.Count == 0 && unknownError is null;
         if (line.Json)
         {
@@ -96,7 +96,7 @@ internal static class Download
             stdout.WriteLine(Summary(items));
             List<string> left = items.Where(i => StickAction.LeftOnline(i.Action)).Select(i => $"{i.Key} ({i.Action})").ToList();
             if (left.Count > 0)
-                stdout.WriteLine("Left on their online method: " + string.Join(", ", left));
+                stdout.WriteLine("Not saved. W11PPI installs these online: " + string.Join(", ", left));
             if (failed.Count > 0)
                 stderr.WriteLine("Failed: " + string.Join("; ", failed.Select(i => $"{i.Key} ({i.Error})")));
         }

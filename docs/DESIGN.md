@@ -1,6 +1,6 @@
 # Spoke-Capio: design
 
-Approved by Erlend on 10 Dec 2026. Slices 1 to 4 (section 11) are built in Capio; the rest is the plan.
+Approved by Erlend on 10 Dec 2026. Slices 1 to 6 (section 11) are built; the rest is the plan.
 
 Spoke-Capio is the programs engine for Roda and W11PPI. It installs programs and keeps the programs already on a PC up to date. *Capio* is Latin for "I take, I get". Like every Roda Spoke it has one repository (`github.com/Erlbon/Spoke-Capio`) and one licence: **Apache 2.0**. Both Roda (Apache 2.0) and W11PPI (GPL-3.0) can use it. No GPL code goes into it.
 
@@ -11,7 +11,7 @@ Decided with Erlend on 10 Dec 2026: the name, the location, the licence, and the
 | Part | What | Used by |
 |---|---|---|
 | `src/Capio.Engine` | .NET 10 class library: the engine | `capio.exe` |
-| `src/Capio.Cli` | `capio.exe`, a small command line over the engine. Self-contained (carries its own .NET 10 runtime), so it runs on a fresh Windows 11 PC that has only Windows PowerShell 5.1 | W11PPI, and Roda since 23 Dec 2026 (README, "For Roda") |
+| `src/Capio.Cli` | `capio.exe`, a small command line over the engine. Self-contained (carries its own .NET 10 runtime), so it runs on a fresh Windows 11 PC that has only Windows PowerShell 5.1 | W11PPI, and Roda since 23 Dec 2026 (DEVELOPING.md, "From Roda") |
 | `tests/Capio.Tests` | xUnit tests (the same test stack as Roda) | |
 
 Why not a PowerShell module: Windows PowerShell 5.1 runs on .NET Framework 4.8 and cannot load a .NET 10 library. A PowerShell 7 module can come later.
@@ -205,7 +205,7 @@ Nothing is outside MIT, Apache-2.0 or public domain.
 2. **Done 10 Dec 2026**: the match check (index, then manifests; shared identities do not count), holds, `capio confirm`, `capio search`.
 3. **Done 10 Dec 2026**, tried live on the test PC with jq (`jqlang.jq`): install through Pinget in 2.8 s, install again and update reported nothing to do, uninstall removed it and the check afterwards found it gone. Pinget could not create jq's command link in `%LOCALAPPDATA%\Microsoft\WinGet\Links` without Developer Mode or administrator rights (a warning, shown with `--verbose`). The test also showed that a portable package's own uninstall key, `<id>_<source identifier>`, has to count as a firm link (now the first step of the match check, section 4). Install, update and uninstall through Pinget, with the after-check; system winget as backup (section 3).
 4. **Done in Capio 10 Dec 2026**: Chocolatey (list, updates, search, install, update, uninstall; its programs leave Pinget's list), `install --choco`, `install --list`. Tried read-only on the test PC (list, updates, search); no Chocolatey install was run, because it needs an elevated prompt. W11PPI switching its engine to `capio.exe` was dropped on 10 Dec 2026: W11PPI does not carry Capio (w11ppi-v1-review.md, section 3).
-5. Roda: the action-centre entry and "Add recommended programs". That change is made in Roda's repository.
+5. **Done, in Roda's repository**: Roda's program updates and "Install programs" use Capio.
 6. **Done 10 Dec 2026**: `capio download --w11ppi`, Capio fills a W11PPI stick (section 7). Next for W11PPI: Capio's own
    installer on the stick, importing the stick's manifest and an App Transfer hand-off, and installs that wait for the network
    (w11ppi-v1-review.md, sections 3a to 3c).

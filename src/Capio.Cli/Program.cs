@@ -109,8 +109,8 @@ static async Task<int> Updates(ProgramsEngine engine, CommandLine line, Cancella
     ScanResult<PackageUpdate> result = await engine.FindUpdatesAsync(line.IncludeHeld, ct);
     JsonDocumentOut document = Output.UpdatesDocument(result);
     int toCheck = result.Items.Count(u => u.Installed.Match == MatchConfidence.NameOnly);
-    string summary = $"{result.Items.Count} program(s) with updates."
-        + (toCheck > 0 ? $" {toCheck} marked \"check\": linked by name only, run \"capio confirm <id>\" if right." : "");
+    string summary = (result.Items.Count == 1 ? "1 program has an update." : $"{result.Items.Count} programs have updates.")
+        + (toCheck > 0 ? $" {toCheck} marked \"check\": only the name links them. If the match is right, run \"capio confirm <id>\"." : "");
     return Finish(line, document, result, engine.Managers.Count,
         () => Output.UpdatesTable(document.Items!, line.IncludeHeld), summary);
 }
@@ -121,7 +121,7 @@ static async Task<int> List(ProgramsEngine engine, CommandLine line, Cancellatio
     ScanResult<InstalledPackage> result = await engine.ListInstalledAsync(ct);
     JsonDocumentOut document = Output.ListDocument(result);
     return Finish(line, document, result, engine.Managers.Count,
-        () => Output.ListTable(document.Items!), $"{result.Items.Count} program(s).");
+        () => Output.ListTable(document.Items!), Output.Count(result.Items.Count, "program") + ".");
 }
 
 static async Task<int> Search(ProgramsEngine engine, CommandLine line, CancellationToken ct)
@@ -131,7 +131,7 @@ static async Task<int> Search(ProgramsEngine engine, CommandLine line, Cancellat
         line.Target!, line.Count ?? 50, line.SourceGiven ? line.Source : null, ct);
     JsonDocumentOut document = Output.SearchDocument(result);
     return Finish(line, document, result, engine.Managers.Count,
-        () => Output.SearchTable(document.Results!), $"{result.Items.Count} package(s).");
+        () => Output.SearchTable(document.Results!), Output.Count(result.Items.Count, "package") + ".");
 }
 
 static async Task<int> HoldCommand(ProgramsEngine engine, CommandLine line, CancellationToken ct)
@@ -167,8 +167,8 @@ static int Unhold(ProgramsEngine engine, CommandLine line)
 {
     bool removed = engine.State.RemoveHold(line.Source, line.Target!);
     string message = removed
-        ? $"{line.Source}/{line.Target}: no longer held."
-        : $"{line.Source}/{line.Target} was not held.";
+        ? $"{line.Source}/{line.Target} is no longer held back."
+        : $"{line.Source}/{line.Target} was not held back.";
     Report(line, Output.HoldsDocument("unhold", [], message), message);
     return ExitCodes.Done;
 }
@@ -181,7 +181,7 @@ static int Holds(ProgramsEngine engine, CommandLine line)
     else
     {
         Console.Write(Output.HoldsTable(document.Holds!));
-        Console.WriteLine($"{document.Holds!.Count} hold(s).");
+        Console.WriteLine(Output.Count(document.Holds!.Count, "program") + " held back.");
     }
     return ExitCodes.Done;
 }
@@ -234,10 +234,10 @@ static async Task<int> Operate(ProgramsEngine engine, CommandLine line, Cancella
 
     Status(line, line.Command switch
     {
-        CapioCommand.Install when list is not null => $"Installing {list.Count} program(s) from {line.ListFile}...",
+        CapioCommand.Install when list is not null => $"Installing {Output.Count(list.Count, "program")} from {line.ListFile}...",
         CapioCommand.Install when line.Target is null => $"Installing chocolatey/{line.Choco}...",
         CapioCommand.Install => $"Installing {line.Source}/{id}...",
-        CapioCommand.Update when line.All => "Updating every program with an update waiting...",
+        CapioCommand.Update when line.All => "Updating every program that has an update...",
         CapioCommand.Update => $"Updating {line.Source}/{id}...",
         _ => $"Uninstalling {line.Source}/{id}...",
     });
