@@ -60,6 +60,14 @@ one administrator rights.
 
 `pack.ps1` makes the release files that Roda reads. `part.json` says which Roda they fit.
 
+GitHub makes the releases (`.github/workflows/release.yml`). To release a new version:
+
+1. In a pull request, change the version in `Directory.Build.props`.
+2. In the same pull request, write the release notes in `docs/release-notes/<version>.md`.
+3. Merge the pull request when its check passes.
+
+After the merge, GitHub runs the tests again on Windows, starts the packed `capio.exe`, and publishes the release. If a step fails, it publishes nothing. A version that already has a tag is not published again.
+
 ## Messages
 
 Roda shows Capio's messages in its windows, and the command line shows the same text. Write each message so that it is correct in both places. Roda can show a translation only if the English text is in Roda's `texts.json`: when you change a message, look there too.
