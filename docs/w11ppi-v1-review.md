@@ -4,7 +4,7 @@ Written 10 Dec 2026 after reading W11PPI's packs, Software page and software eng
 idea; Spoke-Capio with Roda's "Add recommended programs" window is version 2. Nothing here is decided: it is a list to
 choose from.
 
-## 0. W11PPI's aims and limits (Erlend, 10 Dec 2026)
+## 0. W11PPI's aims and limits (10 Dec 2026)
 
 - A reusable tool. "The pre-installer is configurable. And the harddisk phase of a new install. After that, it should automate
   as much as possible." The choices (the bundle of programs among them) are made when the stick is built; the disk is chosen by
@@ -49,7 +49,7 @@ choose from.
 
 ## 3. A better W11PPI built from Capio's parts
 
-Erlend, 10 Dec 2026: "W11ppi is not going to be used on machines with capio. It is a pre-installer for machines that should
+10 Dec 2026: "W11ppi is not going to be used on machines with capio. It is a pre-installer for machines that should
 get a new windows install." So W11PPI does not lean on Capio being on the PC, before or after: what it shares with version 2
 is the data and the design.
 
@@ -63,10 +63,10 @@ is the data and the design.
    and "Open source only" becomes a fourth filter. A mockup first.
 4. **W11PPI's engine takes version 2's rules** in its own PowerShell: an installer that has run is never run again by another
    route (Chocolatey only when pinget never started the installer), and the after-check (installed only when the program shows
-   up in the list). W11PPI does not carry `capio.exe` (Erlend, 10 Dec 2026).
-6. **Capio may be offered at the end** of W11PPI, as one more program the new PC can get (Erlend, 10 Dec 2026: "We can perhaps
+   up in the list). W11PPI does not carry `capio.exe` (10 Dec 2026).
+6. **Capio may be offered at the end** of W11PPI, as one more program the new PC can get (10 Dec 2026: "We can perhaps
    offer it at the end of w11ppi. But we cannot plan that it is at the pre-installation"). Nothing in the deploy may count on it.
-7. **The pre-installation may run with no network** (Erlend, 10 Dec 2026). So the shared catalogue has to be complete on the stick
+7. **The pre-installation may run with no network** (10 Dec 2026). So the shared catalogue has to be complete on the stick
    (no lookups while picking), W11PPI's saved installers (checked against SHA-256) are the route that always works, and Pinget and
    Chocolatey are used only when there is a network. The picker must not need the network either: no live versions, no
    download counts, no "installed" check against a catalogue online. Stamps, licences and job lines are all in the file, so this
@@ -75,14 +75,13 @@ is the data and the design.
    last, a log per install, `check-list`. Machine scope, MSIX provisioning and saved installers matter only for W11PPI and stay
    there.
 
-Dropped after Erlend's notes: W11PPI calling or carrying `capio.exe` (slice 4's planned switch of W11PPI's engine), reading the old PC with `capio list`, and counting on Capio for anything in the deploy.
+Dropped: W11PPI calling or carrying `capio.exe` (slice 4's planned switch of W11PPI's engine), reading the old PC with `capio list`, and counting on Capio for anything in the deploy.
 
 ## 3b. A small offline Capio: dropped
 
-Written up as "the full Capio saves installers on the build PC, a small offline core installs them on the stick"; Erlend,
-10 Dec 2026: "No, that is just a shittier capio. W11ppi does that already". W11PPI's saved installers already do this.
+Written up as "the full Capio saves installers on the build PC, a small offline core installs them on the stick"; 10 Dec 2026: "No, that is just a shittier capio. W11ppi does that already". W11PPI's saved installers already do this.
 
-## 3a. The best use: Capio fills the stick (Erlend, 10 Dec 2026)
+## 3a. The best use: Capio fills the stick (10 Dec 2026)
 
 "The best user case for capio is perhaps to download the software that w11ppi can install during the boot." Capio runs on
 the PC that builds the stick (which has a network, and may have Capio already), never on the machine being installed:
@@ -92,7 +91,7 @@ the PC that builds the stick (which has a network, and may have Capio already), 
   checked), so no winget is needed on the build PC. Programs whose manifest forbids downloading are skipped and listed.
 - W11PPI does this today with `Tools\Save-Installers.ps1`, which calls `winget download` and writes
   `Deploy\Installers\manifest.json` (version, SHA-256, size, licence, installer type, silent switches). To keep W11PPI's
-  engine as it is, Capio would write that same manifest, so W11PPI needs no change. Decided by Erlend and built on 10 Dec 2026
+  engine as it is, Capio would write that same manifest, so W11PPI needs no change. Decided and built on 10 Dec 2026
   as `capio download --w11ppi <Deploy folder>` (DESIGN.md, section 7): the same manifest, compared with Save-Installers.
 - Run again, it updates: a newer version is downloaded, checked, and replaces the old file.
 - Gains over today: no winget on the build PC, ids matched by id and source, the same catalogue Roda uses.
@@ -103,7 +102,7 @@ the PC that builds the stick (which has a network, and may have Capio already), 
   installs the whole bundle itself (saved files, then Pinget and Chocolatey). Without one, it installs what the stick holds, and
   Capio, installed at the end, gets the rest afterwards (section 3c).
 
-## 3b. App Transfer: the other thing on the stick (Erlend, 10 Dec 2026)
+## 3b. App Transfer: the other thing on the stick (10 Dec 2026)
 
 "We are amenable to change, but keep in mind the app transfer in ianitor which also delivers data." The stick already carries a
 second delivery besides W11PPI's own installers: an App Transfer hand-off (W11PPI's `docs\app-transfer-handoff.md`, format 1,
@@ -123,7 +122,7 @@ What that means for Capio:
   (the old PC's). If Capio fills both, one manifest shape for both would be simpler; the hand-off's `local` entries already
   carry `args` and `interactive`.
 
-### 3b.1 One manifest for both, or two? A critical look (10 Dec 2026, for Erlend to decide)
+### 3b.1 One manifest for both, or two? A critical look (10 Dec 2026, to decide)
 
 What the two are today:
 
@@ -159,24 +158,24 @@ outside the catalogue that need the network become Capio's waiting installs (3c)
 My reading: **keep two manifests**; take the shared entry shape only when a second routine to install saved files actually
 appears.
 
-Erlend, 10 Dec 2026: "A common stick would be reused often. The app transfer are unique cases." So: **two manifests.** The
+10 Dec 2026: "A common stick would be reused often. The app transfer are unique cases." So: **two manifests.** The
 stick's manifest is the one Capio writes and keeps up to date, built for reuse; the hand-off stays as it is, agreed with
 Ianitor, and its programs outside the catalogue become waiting installs.
-Capio still **reads** the hand-off (Erlend: "There is no reason why capio can't read the other manifest"): it imports a format-1
+Capio still **reads** the hand-off ("There is no reason why capio can't read the other manifest"): it imports a format-1
 hand-off's programs as they are, without changing the format, the same way it imports the stick's manifest. It reads only the
 program list, never the data.
-"We flag the apps we can, we ignore the ones we have to" (Erlend, 10 Dec 2026). From either file, Capio takes:
+"We flag the apps we can, we ignore the ones we have to" (10 Dec 2026). From either file, Capio takes:
 - **flagged** (Capio knows and keeps them): programs with a winget id (`winget` or `pinget`, through Pinget) or a Chocolatey id
   (`choco`), also through `sources`;
 - **ignored**: `local` files picked by hand (no id, nothing to update from), `scoop` (until Capio's Scoop manager, on its roadmap, is built), and the hand-off's
   `organisation`, `not_matched` and `not_moved` lists. Ignored ones are counted and named in the import's result, not dropped
   silently.
 
-If a common format is chosen, Capio must also **import** it (Erlend, 10 Dec 2026: "we should also allow importing that Into
+If a common format is chosen, Capio must also **import** it (10 Dec 2026: "we should also allow importing that Into
 capio"): reading a hand-off or a manifest in that format into Capio's own state, so its programs become waiting installs, or
 programs Capio knows and keeps up to date, without being entered again.
 
-## 3c. Idea: installs that wait for the network (Erlend, 10 Dec 2026)
+## 3c. Idea: installs that wait for the network (10 Dec 2026)
 
 "We can give it an install list that it will trigger when the network is there again." And: "W11ppi is a reusable tool. So we
 set a certain bundle of programs, and it is fire and forget for the installer." Not built; the shape so far:
