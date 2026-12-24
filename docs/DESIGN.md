@@ -1,10 +1,10 @@
 # Spoke-Capio: design
 
-Approved by Erlend on 10 Dec 2026. Slices 1 to 6 (section 11) are built; the rest is the plan.
+Approved on 10 Dec 2026. Slices 1 to 6 (section 11) are built; the rest is the plan.
 
 Spoke-Capio is the programs engine for Roda and W11PPI. It installs programs and keeps the programs already on a PC up to date. *Capio* is Latin for "I take, I get". Like every Roda Spoke it has one repository (`github.com/Erlbon/Spoke-Capio`) and one licence: **Apache 2.0**. Both Roda (Apache 2.0) and W11PPI (GPL-3.0) can use it. No GPL code goes into it.
 
-Decided with Erlend on 10 Dec 2026: the name, the location, the licence, and the calling (an exe for W11PPI, the library for Roda).
+Decided on 10 Dec 2026: the name, the location, the licence, and the calling (an exe for W11PPI, the library for Roda).
 
 ## 1. What it is made of
 
@@ -212,30 +212,30 @@ Nothing is outside MIT, Apache-2.0 or public domain.
 
 Planned, not scheduled:
 
-- **Scoop** as a fourth manager (Erlend, 10 Dec 2026: "Add scoop to the road map for capio"), modelled on UniGetUI's Scoop
+- **Scoop** as a fourth manager (10 Dec 2026: "Add scoop to the road map for capio"), modelled on UniGetUI's Scoop
   manager (MIT). To work out: Scoop's programs mostly leave no uninstall key, so its list, updates and after-check come from
   `scoop list` (as Chocolatey's come from its own records); Scoop installs for one user unless `--global`, which needs
   administrator rights; where it goes in the fallback order; and the program list's column for a Scoop id. Until then a Scoop
   program in an imported list is ignored and named in the result.
-- **Take out the system-winget backup** (Erlend, 10 Dec 2026: "Put it on the road map. Not now"). The rule is Pinget, then
+- **Take out the system-winget backup** (10 Dec 2026: "Put it on the road map. Not now"). The rule is Pinget, then
   Chocolatey ("we do not use winget as a rule. pinget"; W11PPI dropped winget on 6 Dec 2026). The backup has not been needed in
   any test, uses the same catalogue and installers as Pinget, and is missing on LTSC. Before removing it: install one Store-only
-  program through Pinget (for example PaintFE, `9P51WXFXGD54`, source msstore), with Erlend's OK, to confirm Pinget covers the
+  program through Pinget (for example PaintFE, `9P51WXFXGD54`, source msstore) to confirm Pinget covers the
   Store. Then remove `WingetCli`, its tests and section 3's step 2.
-- **Maybe: developer and other special managers, read only** (Erlend, 10 Dec 2026: "We might need capio - code in regards to
+- **Maybe: developer and other special managers, read only** (10 Dec 2026: "We might need capio - code in regards to
   npm and the other special cases", and "that is rather just collecting information on installed packs, not installing them
   self"). They would list what is installed (npm and Bun globals, Pip and uv packages, Cargo, vcpkg, `dotnet tool`, PowerShell 5
   and 7 modules), so a PC's inventory is complete, for example when reading an old PC. No install, update or uninstall through
   them. UniGetUI's managers (MIT) are the templates for the listing. Each would have its own key (`npm/<registry>/<name>` and so
   on). WinInstaller / Generic.InstallerFeeds (Windows programs from their makers' own feeds) are not read yet. Only when needed.
-- **A folder-of-installers manager** (Erlend, 10 Dec 2026: "Sure"), modelled on UniGetUI's "Installer packages" manager and
+- **A folder-of-installers manager** (10 Dec 2026: "Sure"), modelled on UniGetUI's "Installer packages" manager and
   its installer feeds (MIT; discovery in `docs/uniget-installer-feeds.md`). A folder, a share or a web folder of vendors' `.exe`
   and `.msi` files as a source, key `installer/<feed>/<id>`: identity, version and silent switches read from the file (MSI
   tables; the PE version resource; Inno Setup, NSIS and WiX bundles recognised), a `.json` beside the file for the rest,
   Authenticode checked before running, SHA-256 from the feed's index, receipts of the version an installer left. An `.exe`
   matched only by its Apps and Features name counts as linked by name only (section 4) until `capio confirm`. Uses: programs
-  no catalogue carries (a share on the home NAS), W11PPI's stick folder, and reading App Transfer's picked installers.
-- **`capio.exe` without its own .NET runtime** (Erlend, 10 Dec 2026: "We are using net 10 on ianitor already. Seems silly to
+  no catalogue carries (a network share), W11PPI's stick folder, and reading App Transfer's picked installers.
+- **`capio.exe` without its own .NET runtime** (10 Dec 2026: "We are using net 10 on ianitor already. Seems silly to
   bundle it everywhere"; "Road map. We need to scope it."). Today `capio.exe` is self-contained, one 78 MB file, nearly all of it
   the .NET 10 runtime; built framework-dependent it would be a few MB (Capio, Pinget.Core, SQLite, YamlDotNet, Psign: about
   4 MB of libraries). Inside Roda nothing changes: Roda's own runtime is used already. To scope:
@@ -254,7 +254,7 @@ Planned, not scheduled:
     .NET Framework 4.8 could reach Pinget through that DLL, on any Windows 10 or 11 with no runtime to bring. To check: whether
     the COM DLL's JSON carries what Capio's matching needs (local ids, product codes, the installed scope), the DLL's size, and
     what else in Capio needs newer .NET;
-    Erlend, 10 Dec 2026: "For roda capio, net10 is probably better. For the stick, who know": Roda keeps Pinget.Core on .NET 10;
+    10 Dec 2026: "For roda capio, net10 is probably better. For the stick, who know": Roda keeps Pinget.Core on .NET 10;
     the Rust route (`pinget.exe` or its COM DLL) stays open for the stick and PCs without .NET 10;
     and: "I would say we use the pinget already there. Just update it": where `pinget.exe` is already on the PC (W11PPI leaves
     it in `C:\Program Files\pinget`, on every account's PATH; Ianitor carries it), Capio uses that one rather than bringing its

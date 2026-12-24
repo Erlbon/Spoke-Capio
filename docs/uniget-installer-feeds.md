@@ -58,7 +58,7 @@ This is the same idea as W11PPI's saved installers and App Transfer's picked ins
 | A folder of installers to update from | W11PPI: the stick's `Deploy\Installers` | a feed: a folder, a share (a NAS), or a web folder |
 
 Possible uses:
-1. **A Capio "folder" manager**, key `installer/<feed>/<id>`: a share on the home NAS, or the stick's own folder, as a source of
+1. **A Capio "folder" manager**, key `installer/<feed>/<id>`: a network share, or the stick's own folder, as a source of
    programs no catalogue has, installed and updated like the rest.
 2. **Reading any installer file**: the stick's saved installers and App Transfer's picked files get their identity, version,
    switches and signature from the file. W11PPI cannot call C# (PowerShell 5.1), so this would serve Capio and Roda; W11PPI keeps
