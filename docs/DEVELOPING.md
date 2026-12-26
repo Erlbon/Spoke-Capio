@@ -58,7 +58,8 @@ one administrator rights.
 
 ## Release files
 
-`pack.ps1` makes the release files that Roda reads. `part.json` says which Roda they fit.
+`pack.ps1` makes the release files that Roda reads. `part.json` says which Roda they fit. The zip whose name ends in `-net10`
+is small and has no .NET in it: it runs on the .NET that Roda's Spokes share.
 
 GitHub makes the releases (`.github/workflows/release.yml`). To release a new version:
 

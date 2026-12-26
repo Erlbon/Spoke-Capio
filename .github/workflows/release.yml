@@ -58,12 +58,14 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          Expand-Archive "release/Spoke-Capio-$env:VERSION-win-x64.zip" "$env:RUNNER_TEMP/capio"
-          $capio = "$env:RUNNER_TEMP/capio/capio.exe"
-          $said = & $capio --version
-          if ($LASTEXITCODE -ne 0 -or $said -ne "capio $env:VERSION") { throw "capio --version said '$said', not 'capio $env:VERSION'" }
-          & $capio --help
-          if ($LASTEXITCODE -ne 0) { throw "capio --help ended with code $LASTEXITCODE" }
+          foreach ($zip in "Spoke-Capio-$env:VERSION-win-x64", "Spoke-Capio-$env:VERSION-win-x64-net10") {
+            Expand-Archive "release/$zip.zip" "$env:RUNNER_TEMP/$zip"
+            $capio = "$env:RUNNER_TEMP/$zip/capio.exe"
+            $said = & $capio --version
+            if ($LASTEXITCODE -ne 0 -or $said -ne "capio $env:VERSION") { throw "$zip`: capio --version said '$said', not 'capio $env:VERSION'" }
+            & $capio --help
+            if ($LASTEXITCODE -ne 0) { throw "$zip`: capio --help ended with code $LASTEXITCODE" }
+          }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
