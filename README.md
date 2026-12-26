@@ -19,7 +19,7 @@ Roda has Capio built in: you do not need to install it. To use the command alone
 2. Unpack the zip file in a folder.
 3. Open PowerShell in that folder and run `.\capio.exe --help`.
 
-You do not need to install .NET.
+You do not need to install .NET. The smaller zip, whose name ends in `-net10`, is for Roda, which has .NET 10 for it.
 
 ## Commands
 
